@@ -3,7 +3,7 @@
 // Keep the storage key in sync with src/lib/theme.ts.
 try {
   var t = JSON.parse(localStorage.getItem('deaddrop.theme'))
-  if (t === 'archive' || t === 'obsidian') document.documentElement.setAttribute('data-theme', t)
+  if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
 } catch {
   /* no storage: System theme */
 }

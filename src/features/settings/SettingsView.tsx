@@ -30,8 +30,8 @@ function Group({ title, note, children }: { title: string; note?: string; childr
 
 const THEMES = [
   ['system', 'System'],
-  ['archive', 'Archive'],
-  ['obsidian', 'Obsidian'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
 ] as const satisfies readonly (readonly [ThemeChoice, string])[]
 
 const SHORTCUTS: [string, string][] = [
@@ -54,7 +54,7 @@ export function SettingsView({ info }: { info: BackendInfo | null }) {
   return (
     <Page title="Settings" className="settings">
 
-      <Group title="Appearance" note="Archive is warm paper, Obsidian is warm black. System follows Windows.">
+      <Group title="Appearance" note="Graphite, light or dark. System follows Windows.">
         <SegmentedControl label="Theme" value={theme} options={THEMES} onChange={setTheme} />
       </Group>
 

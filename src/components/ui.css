@@ -38,11 +38,11 @@
 
 /* Primary: the one action per view. */
 .btn-primary {
-  background: var(--signal);
+  background: var(--signal-fill);
   color: var(--signal-ink);
 }
 .btn-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--signal) 88%, var(--ink));
+  background: var(--signal-hover);
 }
 
 /* Secondary: outlined. */

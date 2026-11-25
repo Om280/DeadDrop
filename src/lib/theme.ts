@@ -1,9 +1,9 @@
 import { createPersistedStore } from './store'
 
-export type ThemeChoice = 'system' | 'archive' | 'obsidian'
+export type ThemeChoice = 'system' | 'light' | 'dark'
 
 /** The key is read before first paint by public/theme-init.js; keep both in sync. */
-export const themeStore = createPersistedStore<ThemeChoice>('deaddrop.theme', 'system', (v): v is ThemeChoice => v === 'system' || v === 'archive' || v === 'obsidian')
+export const themeStore = createPersistedStore<ThemeChoice>('deaddrop.theme', 'system', (v): v is ThemeChoice => v === 'system' || v === 'light' || v === 'dark')
 
 /** System removes the attribute so prefers-color-scheme decides (see tokens.css). */
 export function applyTheme(t: ThemeChoice, root: HTMLElement = document.documentElement) {

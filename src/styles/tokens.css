@@ -1,87 +1,100 @@
 /*
- * DeadDrop design tokens: Editorial Computing.
+ * DeadDrop design tokens: Editorial Computing type and layout, Graphite colour.
  * Source of truth for values: design-audit/tokens.json (W3C draft format, Figma-variable ready) and
  * design-audit/03-art-direction.md. Change them together. contrast.test.ts checks the shipped pairs.
  *
- * Themes: Archive (warm paper, default) and Obsidian (warm black). The theme is chosen before first
- * paint by public/theme-init.js: data-theme="archive" | "obsidian", or no attribute for System.
+ * Themes: Graphite (dark: neutral graphite with a terracotta-coral signal) and Graphite Light (its
+ * designed light counterpart). public/theme-init.js sets data-theme="light" | "dark" before first
+ * paint, or no attribute for System.
  */
 
-/* ---------- Archive (light, default) ---------- */
+/* ---------- Graphite Light ---------- */
+/* Cool neutral paper, near-black graphite ink. Coral is split: #D97757 for solid fills (with #232426
+   text), a deeper coral for coral used as text, focus or a selection edge, because #D97757 reaches only
+   2.8:1 on a light canvas. */
 :root,
-:root[data-theme='archive'] {
+:root[data-theme='light'] {
   color-scheme: light;
-  --bg: #f3efe6;
-  --surface: #eae4d8;
-  --sunken: #e0d9ca; /* controls and tracks only: not for body text */
-  --paper: #fbf8f2;
-  --ink: #17150f;
-  --ink-2: #4a453b;
-  --ash: #655f53;
-  --rule: #d3cbba;
-  --rule-strong: #857d6a; /* 3.6:1 on bg: control boundaries (WCAG 1.4.11) */
-  --signal: #b3401c;
-  --signal-ink: #fbf8f2;
-  --signal-wash: #f2dcd0;
-  --mineral: #46645e;
-  --mineral-wash: #dce3de;
-  --success: #3b6b35;
-  --warning: #7a520a;
-  --error: #a1281b;
-  --marker: #f1dfae;
-  --shadow-float: 0 1px 0 var(--rule), 0 12px 32px -12px rgb(23 21 15 / 0.18);
-  --scrim: rgb(23 21 15 / 0.18);
+  --bg: #f5f5f4; /* canvas */
+  --surface: #ebebe9; /* sidebar, preview panel */
+  --paper: #ffffff; /* elevated: menus, quotations, active segment */
+  --sunken: #e4e4e2; /* hover, control tracks */
+  --input: #ffffff;
+  --ink: #1e1f21;
+  --ink-2: #4d5156;
+  --ash: #62666b;
+  --rule: #dcdcda; /* understated hairline */
+  --rule-strong: #80848a; /* interactive boundaries: 3.45 on canvas */
+  --signal: #a84b2a; /* coral as text, focus, selection edge: 4.75 on the sidebar */
+  --signal-fill: #d97757; /* solid coral: the one primary action */
+  --signal-hover: #e08668;
+  --signal-ink: #232426; /* text on coral: 4.98 */
+  --signal-wash: #f6e3da;
+  --mineral: #4f5f69; /* data marks: neutral slate, so coral stays meaningful */
+  --mineral-wash: #e2e7ea;
+  --success: #166534;
+  --warning: #854d0e;
+  --error: #b91c1c;
+  --marker: #fbe7a6;
+  --shadow-float: 0 1px 0 var(--rule), 0 12px 32px -12px rgb(30 31 33 / 0.16);
+  --scrim: rgb(30 31 33 / 0.16);
 }
 
-/* ---------- Obsidian (dark) ---------- */
-:root[data-theme='obsidian'] {
+/* ---------- Graphite (dark) ---------- */
+:root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #121110;
-  --surface: #1a1917;
-  --sunken: #232220;
-  --paper: #1c1b18;
-  --ink: #eeeae1;
-  --ink-2: #b7b1a5;
-  --ash: #8c8679;
-  --rule: #2f2d29;
-  --rule-strong: #706a60;
-  --signal: #e07246;
-  --signal-ink: #121110;
-  --signal-wash: #3a2219;
-  --mineral: #8fb2a9;
-  --mineral-wash: #1f2a27;
-  --success: #7fba76;
-  --warning: #dca545;
-  --error: #e8765f;
-  --marker: #4a3e1c;
-  --shadow-float: 0 1px 0 var(--rule), 0 12px 32px -12px rgb(0 0 0 / 0.5);
-  --scrim: rgb(0 0 0 / 0.35);
+  --bg: #232426;
+  --surface: #1b1c1e;
+  --paper: #2a2c2e;
+  --sunken: #2f3134;
+  --input: #1e1f21;
+  --ink: #eceeed;
+  --ink-2: #9ca0a4;
+  --ash: #8e9398; /* supplied #8A8F94 was 4.30 on elevated surfaces */
+  --rule: #3a3c40;
+  --rule-strong: #75797e; /* 3.55 on canvas, 3.20 on elevated */
+  --signal: #d97757; /* coral: selection, focus; never body text (4.49 on elevated) */
+  --signal-fill: #d97757;
+  --signal-hover: #e08668;
+  --signal-ink: #232426; /* 4.98 on coral; white would be 3.12 */
+  --signal-wash: #3d2d27;
+  --mineral: #9aa8b2;
+  --mineral-wash: #2e3438;
+  --success: #4ade80;
+  --warning: #facc15;
+  --error: #f87171;
+  --marker: #4a4024;
+  --shadow-float: 0 1px 0 var(--rule), 0 12px 32px -12px rgb(0 0 0 / 0.55);
+  --scrim: rgb(0 0 0 / 0.4);
 }
 
-/* System theme: no data-theme attribute, follow the OS. Same values as Obsidian above. */
+/* System theme: no data-theme attribute, follow the OS. Same values as Graphite above. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #121110;
-    --surface: #1a1917;
-    --sunken: #232220;
-    --paper: #1c1b18;
-    --ink: #eeeae1;
-    --ink-2: #b7b1a5;
-    --ash: #8c8679;
-    --rule: #2f2d29;
-    --rule-strong: #706a60;
-    --signal: #e07246;
-    --signal-ink: #121110;
-    --signal-wash: #3a2219;
-    --mineral: #8fb2a9;
-    --mineral-wash: #1f2a27;
-    --success: #7fba76;
-    --warning: #dca545;
-    --error: #e8765f;
-    --marker: #4a3e1c;
-    --shadow-float: 0 1px 0 var(--rule), 0 12px 32px -12px rgb(0 0 0 / 0.5);
-    --scrim: rgb(0 0 0 / 0.35);
+    --bg: #232426;
+    --surface: #1b1c1e;
+    --paper: #2a2c2e;
+    --sunken: #2f3134;
+    --input: #1e1f21;
+    --ink: #eceeed;
+    --ink-2: #9ca0a4;
+    --ash: #8e9398;
+    --rule: #3a3c40;
+    --rule-strong: #75797e;
+    --signal: #d97757;
+    --signal-fill: #d97757;
+    --signal-hover: #e08668;
+    --signal-ink: #232426;
+    --signal-wash: #3d2d27;
+    --mineral: #9aa8b2;
+    --mineral-wash: #2e3438;
+    --success: #4ade80;
+    --warning: #facc15;
+    --error: #f87171;
+    --marker: #4a4024;
+    --shadow-float: 0 1px 0 var(--rule), 0 12px 32px -12px rgb(0 0 0 / 0.55);
+    --scrim: rgb(0 0 0 / 0.4);
   }
 }
 
