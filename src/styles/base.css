@@ -156,6 +156,23 @@ table {
   :focus-visible {
     outline-color: Highlight;
   }
+  /* Selection is shown with background and an inset edge, both removed in High Contrast: draw a system-colour edge. */
+  .nav-item.is-active,
+  .is-selected,
+  .segmented-item[aria-checked='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  /* Button and field outlines are drawn with box-shadow, which High Contrast removes. */
+  .btn:not(:focus-visible),
+  .sf-box {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  .progress-value,
+  .index-state-dot {
+    background: CanvasText !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
