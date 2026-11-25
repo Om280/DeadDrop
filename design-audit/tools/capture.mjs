@@ -2,7 +2,7 @@
  * Design audit capture: drives headless Chrome over the DevTools protocol (no Playwright needed)
  * against the running dev UI (npm run dev + npm run core:dev) and saves real screenshots.
  *   node design-audit/tools/capture.mjs [states=all|nocore] [widths=1920x1080,1440x900,1280x800] [theme=light|dark] [subfolder]
- * Uses the test corpus in .deaddrop-dev only; never touches the user's own documents.
+ * DD_FORCED_COLORS=1 emulates Windows High Contrast. Uses the test corpus in .deaddrop-dev only; never touches the user's own documents.
  */
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -51,7 +51,11 @@ const js = async (expr) => (await send('Runtime.evaluate', { expression: expr, a
 const waitFor = async (expr, ms = 20000) => {
   const t = Date.now()
   while (Date.now() - t < ms) {
-    if (await js(expr)) return true
+    try {
+      if (await js(expr)) return true
+    } catch {
+      /* page navigating: try again */
+    }
     await sleep(250)
   }
   return false
@@ -83,6 +87,8 @@ const shot = async (name, w, h, note) => {
 
 await send('Page.enable')
 await send('Runtime.enable')
+// DD_FORCED_COLORS=1 renders as Windows High Contrast does (forced-colors: active).
+if (process.env.DD_FORCED_COLORS) await send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] })
 // The app reads the theme before first paint (public/theme-init.js); set it before any page script runs.
 if (theme) await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('deaddrop.theme', ${JSON.stringify(JSON.stringify(theme))})` })
 for (const [w, h] of sizes) {
