@@ -281,7 +281,7 @@ function ResultsBody({
     }[response.reason]
     return (
       <div className="ws-state">
-        <EmptyState title={copy.title} mark={[9, 2]}>
+        <EmptyState title={copy.title}>
           <p>{copy.body}</p>
         </EmptyState>
       </div>
@@ -290,7 +290,7 @@ function ResultsBody({
   if (response.status === 'error') {
     return (
       <div className="ws-state">
-        <EmptyState title="Search failed" mark={[3, 4]}>
+        <EmptyState title="Search failed">
           <p className="mono selectable">{response.message}</p>
         </EmptyState>
       </div>
@@ -299,7 +299,7 @@ function ResultsBody({
   if (response.results.length === 0) {
     return (
       <div className="ws-state">
-        <EmptyState title={`No files match “${query}”`} mark={[10, 4]}>
+        <EmptyState title={`No files match “${query}”`}>
           <p>Try describing the topic differently, or search for a phrase you remember from inside the file.</p>
         </EmptyState>
       </div>

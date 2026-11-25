@@ -10,6 +10,7 @@ import { PreviewPanel } from '../features/preview/PreviewPanel'
 import { ResultsSection } from '../features/search/SearchWorkspace'
 import { toast } from '../components/toastStore'
 import { Button } from '../components/ui'
+import { ComponentGallery } from './ComponentGallery'
 import './Fixtures.css'
 
 const day = 86_400_000
@@ -107,6 +108,7 @@ export default function Fixtures() {
       <div className="fx-banner mono">Design fixtures · sample data for layout review · not your files · dev builds only</div>
       <div className="fx-grid">
         <div className="fx-list">
+          <ComponentGallery />
           <ResultsSection query="difference between a BJT and MOSFET" results={SAMPLE} tookMs={38} selectedId={sel} onSelect={setSel} />
           <h2 className="label fx-h">Index states</h2>
           <div className="fx-states">

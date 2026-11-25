@@ -4,6 +4,6 @@
 try {
   var t = JSON.parse(localStorage.getItem('deaddrop.theme'))
   if (t === 'archive' || t === 'obsidian') document.documentElement.setAttribute('data-theme', t)
-} catch (e) {
+} catch {
   /* no storage: System theme */
 }

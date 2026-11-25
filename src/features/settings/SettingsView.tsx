@@ -10,6 +10,9 @@ import { formatCount } from '../../lib/format'
 import { refreshStatus, removeFolder, useCoreStatus, useFolders } from '../library/folders'
 import { addFolderFlow } from '../library/useAddFolder'
 import { clearHistory, useHistory } from '../search/history'
+import { SegmentedControl } from '../../components/editorial'
+import { setTheme, themeStore, type ThemeChoice } from '../../lib/theme'
+import { useStore } from '../../lib/store'
 import { ModelManager } from './ModelManager'
 import './SettingsView.css'
 
@@ -24,6 +27,12 @@ function Group({ title, note, children }: { title: string; note?: string; childr
     </section>
   )
 }
+
+const THEMES = [
+  ['system', 'System'],
+  ['archive', 'Archive'],
+  ['obsidian', 'Obsidian'],
+] as const satisfies readonly (readonly [ThemeChoice, string])[]
 
 const SHORTCUTS: [string, string][] = [
   ['Ctrl K', 'Focus search'],
@@ -41,11 +50,16 @@ export function SettingsView({ info }: { info: BackendInfo | null }) {
   const desktop = info?.runtime === 'tauri' || info?.runtime === 'dev-bridge'
   const model = core?.model
   const now = useNow()
+  const theme = useStore(themeStore)
   return (
     <div className="settings">
       <header className="set-head">
         <h1>Settings</h1>
       </header>
+
+      <Group title="Appearance" note="Archive is warm paper, Obsidian is warm black. System follows Windows.">
+        <SegmentedControl label="Theme" value={theme} options={THEMES} onChange={setTheme} />
+      </Group>
 
       <Group title="Library folders" note="DeadDrop only reads folders listed here. It never scans the whole disk.">
         {folders.length > 0 && (

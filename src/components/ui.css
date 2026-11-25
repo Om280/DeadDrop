@@ -1,3 +1,9 @@
+/*
+ * Shared control states (design-audit/08-design-system-plan.md §6):
+ * hover = --sunken background; focus = global 2px Signal ring (base.css); pressed = scale(0.98);
+ * selected = --signal-wash + Signal edge (.is-selected); disabled = --ash text, no fill.
+ */
+
 /* ---------- Button ---------- */
 .btn {
   display: inline-flex;
@@ -5,66 +11,75 @@
   gap: var(--space-2);
   height: 32px;
   padding: 0 var(--space-3);
-  border-radius: var(--radius-2);
-  font: var(--text-strong);
+  border-radius: var(--r-1);
+  font: var(--t-body-strong);
   white-space: nowrap;
   transition:
     background-color var(--dur-1) var(--ease-out),
-    border-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out),
     color var(--dur-1) var(--ease-out),
     transform var(--dur-1) var(--ease-out);
 }
 .btn svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   flex: none;
+  stroke-width: 1.5;
 }
 .btn-sm {
   height: 28px;
   padding: 0 10px;
-  font: var(--text-small);
-  font-weight: 520;
+  font: var(--t-small);
+  font-weight: 500;
 }
 .btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.btn:disabled {
-  opacity: 0.45;
+  transform: scale(0.98);
 }
 
+/* Primary: the one action per view. */
 .btn-primary {
-  background: var(--color-signal);
-  color: var(--color-signal-ink);
+  background: var(--signal);
+  color: var(--signal-ink);
 }
 .btn-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-signal) 86%, var(--color-bg-0));
+  background: color-mix(in srgb, var(--signal) 88%, var(--ink));
 }
 
+/* Secondary: outlined. */
 .btn-secondary {
-  background: var(--color-bg-2);
-  box-shadow: inset 0 0 0 1px var(--color-line-2);
-  color: var(--color-text-1);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  color: var(--ink);
 }
 .btn-secondary:hover:not(:disabled) {
-  background: var(--color-bg-3);
-  box-shadow: inset 0 0 0 1px var(--color-line-3);
+  background: var(--sunken);
 }
 
+/* Quiet ("ghost"): text only. */
 .btn-ghost {
-  color: var(--color-text-2);
+  color: var(--ink-2);
 }
 .btn-ghost:hover:not(:disabled) {
-  background: var(--color-bg-3);
-  color: var(--color-text-1);
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.btn:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--ash);
+}
+.btn-ghost:disabled {
+  box-shadow: none;
 }
 
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-2);
-  color: var(--color-text-3);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-1);
+  color: var(--ink-2);
   transition:
     background-color var(--dur-1) var(--ease-out),
     color var(--dur-1) var(--ease-out),
@@ -73,16 +88,18 @@
 .icon-btn svg {
   width: 16px;
   height: 16px;
+  stroke-width: 1.5;
 }
 .icon-btn:hover:not(:disabled) {
-  background: var(--color-bg-3);
-  color: var(--color-text-1);
+  background: var(--sunken);
+  color: var(--ink);
 }
 .icon-btn:active:not(:disabled) {
-  transform: scale(0.94);
+  transform: scale(0.98);
 }
 .icon-btn:disabled {
-  opacity: 0.4;
+  color: var(--ash);
+  opacity: 0.6;
 }
 
 /* ---------- Kbd ---------- */
@@ -91,12 +108,10 @@
   align-items: center;
   height: 20px;
   padding: 0 6px;
-  border-radius: var(--radius-1);
-  background: var(--color-bg-1);
-  box-shadow: inset 0 0 0 1px var(--color-line-2);
-  font: var(--text-mono);
-  font-size: 11px;
-  color: var(--color-text-3);
+  border-radius: var(--r-1);
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  font: var(--t-micro);
+  color: var(--ink-2);
   white-space: nowrap;
 }
 
@@ -112,16 +127,15 @@
   left: 50%;
   bottom: calc(100% + 8px);
   translate: -50% 0;
-  padding: 5px 8px;
-  border-radius: var(--radius-2);
-  background: var(--color-bg-4);
-  box-shadow: var(--shadow-overlay);
-  font: var(--text-small);
-  color: var(--color-text-1);
+  padding: 4px 8px;
+  border-radius: var(--r-1);
+  background: var(--ink);
+  font: var(--t-small);
+  color: var(--bg);
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transform: translateY(2px) scale(0.98);
+  transform: translateY(2px);
   transition:
     opacity var(--dur-1) var(--ease-out),
     transform var(--dur-1) var(--ease-out);
@@ -147,29 +161,28 @@
   transform: none;
 }
 
-/* ---------- Progress ---------- */
+/* ---------- Progress: a thin ink rule, not a spinner ---------- */
 .progress {
   position: relative;
   height: 2px;
-  border-radius: 1px;
-  background: var(--color-line-2);
+  background: var(--rule);
   overflow: hidden;
 }
 .progress-value {
   position: absolute;
   inset: 0;
   transform-origin: left;
-  background: var(--color-signal);
+  background: var(--ink);
   transition: transform 320ms linear;
 }
 .progress-amber .progress-value {
-  background: var(--color-amber);
+  background: var(--warning);
 }
 .progress-green .progress-value {
-  background: var(--color-green);
+  background: var(--success);
 }
 .progress-red .progress-value {
-  background: var(--color-red);
+  background: var(--error);
 }
 .progress-indeterminate .progress-value {
   width: 30%;

@@ -1,0 +1,265 @@
+/* ---------- Page and masthead ---------- */
+.page {
+  height: 100%;
+  overflow-y: auto;
+  padding: 0 var(--margin) var(--space-16);
+}
+.page-inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+.masthead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-6) 0 var(--space-8);
+  border-top: 2px solid var(--ink);
+  margin-top: var(--space-8);
+}
+.masthead-title {
+  font: var(--t-title);
+  font-synthesis: none;
+}
+.masthead-meta {
+  font: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+  color: var(--ash);
+  white-space: nowrap;
+}
+
+/* The 12-column grid. Children place themselves with .span-N or grid-column. */
+.grid12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+}
+.span-4 {
+  grid-column: span 4;
+}
+.span-6 {
+  grid-column: span 6;
+}
+.span-8 {
+  grid-column: span 8;
+}
+.span-12 {
+  grid-column: 1 / -1;
+}
+
+.rule {
+  height: 0;
+  margin: var(--space-6) 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+.rule.is-strong {
+  border-top-color: var(--rule-strong);
+}
+
+/* ---------- Segmented control: one line, never wraps ---------- */
+.segmented {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 2px;
+  gap: 2px;
+  background: var(--sunken);
+  border-radius: var(--r-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.segmented-item {
+  flex: none;
+  height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-1);
+  font: var(--t-small);
+  color: var(--ink-2);
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+.segmented-item:hover:not(:disabled) {
+  color: var(--ink);
+}
+.segmented-item[aria-checked='true'] {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.segmented-item:disabled {
+  color: var(--ash);
+}
+
+/* ---------- Citations and sources ---------- */
+.citation {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 2px;
+  margin-left: 1px;
+  vertical-align: super;
+  font: var(--t-micro);
+  line-height: 1;
+  color: var(--ink-2);
+  text-align: center;
+  text-decoration: underline 1px var(--rule-strong);
+  text-underline-offset: 2px;
+  border-radius: var(--r-1);
+  transition: color var(--dur-1) var(--ease-out);
+}
+.citation:hover,
+.citation:focus-visible {
+  color: var(--signal);
+  text-decoration-color: var(--signal);
+}
+.citation.is-active {
+  background: var(--signal-wash);
+  color: var(--ink);
+}
+
+.sources {
+  display: flex;
+  flex-direction: column;
+}
+.source {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  column-gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border-left: 2px solid transparent;
+  text-align: left;
+}
+.source-n {
+  font: var(--t-micro);
+  color: var(--ash);
+  padding-top: 3px;
+}
+.source-name {
+  font: var(--t-body-strong);
+  overflow-wrap: anywhere;
+}
+.source-where {
+  grid-column: 2;
+  font: var(--t-small);
+  color: var(--ash);
+}
+
+/* ---------- Quotation and trust labels ---------- */
+.quotation {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper);
+  border-left: 2px solid var(--ink);
+}
+.quotation blockquote {
+  margin: 0;
+  font: var(--t-quote);
+  font-synthesis: none;
+}
+.quotation figcaption {
+  margin-top: var(--space-2);
+  font: var(--t-small);
+  color: var(--ash);
+}
+
+.claim-label {
+  font: var(--t-caption);
+  font-variant-caps: all-small-caps;
+  letter-spacing: var(--tracking-caption);
+  color: var(--ash);
+  white-space: nowrap;
+}
+.claim-label.is-inferred {
+  color: var(--warning);
+}
+
+.filetype {
+  display: inline-block;
+  min-width: 4ch;
+  font: var(--t-micro);
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+}
+
+/* ---------- Data table ---------- */
+.datatable {
+  width: 100%;
+  border-collapse: collapse;
+}
+.datatable th,
+.datatable td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+  font: var(--t-body);
+}
+.datatable thead th {
+  font: var(--t-caption);
+  font-variant-caps: all-small-caps;
+  letter-spacing: var(--tracking-caption);
+  color: var(--ash);
+  border-bottom: 1px solid var(--rule-strong);
+}
+.datatable tbody th {
+  font-weight: 500;
+}
+.datatable .is-num {
+  text-align: right;
+  font: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+  padding-top: calc(var(--space-2) + 2px); /* baseline with 14px row text */
+}
+.datatable tbody tr:hover {
+  background: var(--surface);
+}
+
+/* ---------- Chip ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--mineral-wash);
+  color: var(--ink);
+  font: var(--t-small);
+  white-space: nowrap;
+}
+button.chip {
+  transition: transform var(--dur-1) var(--ease-out);
+}
+button.chip:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Meta list ---------- */
+.metalist {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.metarow {
+  display: grid;
+  grid-template-columns: 10ch minmax(0, 1fr);
+  column-gap: var(--space-4);
+  padding: var(--space-1) 0;
+}
+.metarow dt {
+  font: var(--t-small);
+  color: var(--ash);
+}
+.metarow dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Shared selected state (rows, nav, sources) ---------- */
+.is-selected {
+  background: var(--signal-wash);
+  box-shadow: inset 2px 0 0 var(--signal);
+}
