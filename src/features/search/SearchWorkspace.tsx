@@ -10,6 +10,7 @@ import { formatCount, formatRelative, splitPath } from '../../lib/format'
 import { addFolderFlow } from '../library/useAddFolder'
 import { removeFolder, useFolders } from '../library/folders'
 import { PreviewPanel } from '../preview/PreviewPanel'
+import { usePreviewLayout } from './usePreviewLayout'
 import { clearHistory, forgetSearch, recordSearch, useHistory } from './history'
 import { AnswerPanel } from './AnswerPanel'
 import { GeneratedAnswer } from './GeneratedAnswer'
@@ -40,6 +41,11 @@ export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
   const [ans, setAns] = useState<{ loading: boolean; data: Answer | null }>({ loading: false, data: null })
   const request = useRef(0)
   const listRef = useRef<HTMLUListElement>(null)
+  const layout = usePreviewLayout()
+  const docked = useRef(true)
+  useEffect(() => {
+    docked.current = layout.docked
+  }, [layout.docked])
 
   const run = async (raw: string) => {
     const q = raw.trim()
@@ -61,7 +67,8 @@ export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
     const r = await search(q)
     if (id !== request.current) return // a newer search replaced this one
     setResponse(r)
-    if (r.status === 'ok' && r.results[0]) setSelectedId(r.results[0].documentId)
+    // Docked, the best match opens beside the list; in a narrow window the preview waits to be asked for.
+    if (r.status === 'ok' && r.results[0] && docked.current) setSelectedId(r.results[0].documentId)
   }
 
   const goHome = () =>
@@ -89,7 +96,11 @@ export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
   }
 
   return (
-    <div className={`ws-results ${selected ? 'has-preview' : ''}`}>
+    <div
+      ref={layout.ref}
+      className={`ws-results ${selected ? 'has-preview' : ''} ${layout.docked ? '' : 'is-overlay'}`}
+      style={{ '--preview-w': `${layout.width}px` } as React.CSSProperties}
+    >
       <div className="ws-list-pane">
         <div className="ws-docked">
           <IconButton label="Back to search home" onClick={goHome}>
@@ -136,6 +147,7 @@ export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
           />
         </div>
       </div>
+      {selected && layout.docked && <div className="ws-resize" {...layout.handle} />}
       {selected && <PreviewPanel key={`${selected.documentId}:${focusPage ?? ''}`} result={selected} initialPage={focusPage} onClose={() => setSelectedId(null)} />}
     </div>
   )

@@ -10,7 +10,7 @@ import { formatCount } from '../../lib/format'
 import { refreshStatus, removeFolder, useCoreStatus, useFolders } from '../library/folders'
 import { addFolderFlow } from '../library/useAddFolder'
 import { clearHistory, useHistory } from '../search/history'
-import { SegmentedControl } from '../../components/editorial'
+import { Page, SegmentedControl } from '../../components/editorial'
 import { setTheme, themeStore, type ThemeChoice } from '../../lib/theme'
 import { useStore } from '../../lib/store'
 import { ModelManager } from './ModelManager'
@@ -52,10 +52,7 @@ export function SettingsView({ info }: { info: BackendInfo | null }) {
   const now = useNow()
   const theme = useStore(themeStore)
   return (
-    <div className="settings">
-      <header className="set-head">
-        <h1>Settings</h1>
-      </header>
+    <Page title="Settings" className="settings">
 
       <Group title="Appearance" note="Archive is warm paper, Obsidian is warm black. System follows Windows.">
         <SegmentedControl label="Theme" value={theme} options={THEMES} onChange={setTheme} />
@@ -167,6 +164,6 @@ export function SettingsView({ info }: { info: BackendInfo | null }) {
           <dd className="mono">{{ tauri: 'Desktop (Tauri + Node core sidecar)', 'dev-bridge': 'Browser UI + dev bridge (development only)', browser: 'Browser preview (no core)' }[info?.runtime ?? 'browser']}</dd>
         </dl>
       </Group>
-    </div>
+    </Page>
   )
 }

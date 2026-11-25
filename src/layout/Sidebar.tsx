@@ -1,6 +1,6 @@
-import { Clock, Code, FileText, Files, Image, PanelLeftClose, PanelLeftOpen, Search, Settings, type LucideIcon } from 'lucide-react'
-import type { IndexState } from '../backend/types'
-import { sameRoute, type Route } from '../app/routes'
+import { Library, PanelLeftClose, PanelLeftOpen, Search, Settings, type LucideIcon } from 'lucide-react'
+import type { BackendInfo, IndexState } from '../backend/types'
+import type { Route } from '../app/routes'
 import { Mark } from '../brand/Mark'
 import { Kbd } from '../components/ui'
 import { IndexStatus } from '../features/library/IndexStatus'
@@ -13,15 +13,18 @@ interface Item {
   hint?: string
 }
 
-const SEARCH: Item = { label: 'Search', icon: Search, route: { name: 'search' }, hint: 'Ctrl K' }
-const LIBRARY: Item[] = [
-  { label: 'All files', icon: Files, route: { name: 'library', filter: 'all' } },
-  { label: 'Documents', icon: FileText, route: { name: 'library', filter: 'documents' } },
-  { label: 'Images', icon: Image, route: { name: 'library', filter: 'images' } },
-  { label: 'Code', icon: Code, route: { name: 'library', filter: 'code' } },
-  { label: 'Recent', icon: Clock, route: { name: 'library', filter: 'recent' } },
+// Only pages that work are listed: Explore and Collections join when they exist.
+const PRIMARY: Item[] = [
+  { label: 'Search', icon: Search, route: { name: 'search' }, hint: 'Ctrl K' },
+  { label: 'Library', icon: Library, route: { name: 'library', filter: 'all' } },
 ]
 const SETTINGS: Item = { label: 'Settings', icon: Settings, route: { name: 'settings' }, hint: 'Ctrl ,' }
+
+const RUNTIME: Record<BackendInfo['runtime'], [string, string]> = {
+  tauri: ['Local only · offline', 'Nothing leaves this computer'],
+  'dev-bridge': ['Dev bridge · local core', 'Browser UI talking to the real core on 127.0.0.1 (development only)'],
+  browser: ['Browser preview · core off', 'No core running: file access, indexing and search are off'],
+}
 
 export function Sidebar({
   route,
@@ -29,15 +32,17 @@ export function Sidebar({
   collapsed,
   onToggle,
   index,
+  info,
 }: {
   route: Route
   navigate: (r: Route) => void
   collapsed: boolean
   onToggle: () => void
   index: IndexState
+  info: BackendInfo | null
 }) {
   const link = (it: Item) => {
-    const active = sameRoute(route, it.route)
+    const active = route.name === it.route.name
     const Icon = it.icon
     return (
       <li key={it.label}>
@@ -45,15 +50,16 @@ export function Sidebar({
           className={`nav-item ${active ? 'is-active' : ''}`}
           aria-current={active ? 'page' : undefined}
           onClick={() => navigate(it.route)}
-          title={collapsed ? it.label : undefined}
+          title={collapsed ? `${it.label}${it.hint ? ` (${it.hint})` : ''}` : undefined}
         >
-          <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+          <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
           <span className="nav-label">{it.label}</span>
           {it.hint && !collapsed && <Kbd>{it.hint}</Kbd>}
         </button>
       </li>
     )
   }
+  const [runtime, runtimeTip] = RUNTIME[info?.runtime ?? 'browser']
 
   return (
     <nav className="sidebar" aria-label="Main">
@@ -62,15 +68,18 @@ export function Sidebar({
           <Mark size={18} title="DeadDrop" />
           <span className="brand-name">DeadDrop</span>
         </div>
-        <ul className="nav-list">{link(SEARCH)}</ul>
-        <h2 className="label nav-section">Library</h2>
-        <ul className="nav-list">{LIBRARY.map(link)}</ul>
+        <ul className="nav-list">{PRIMARY.map(link)}</ul>
       </div>
       <div className="sidebar-bottom">
         <IndexStatus state={index} compact={collapsed} />
+        {!collapsed && (
+          <p className={`runtime is-${info?.runtime ?? 'browser'}`} title={runtimeTip}>
+            {runtime}
+          </p>
+        )}
         <ul className="nav-list">{link(SETTINGS)}</ul>
         <button className="nav-item collapse-btn" onClick={onToggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title="Toggle sidebar (Ctrl B)">
-          {collapsed ? <PanelLeftOpen size={16} strokeWidth={1.75} /> : <PanelLeftClose size={16} strokeWidth={1.75} />}
+          {collapsed ? <PanelLeftOpen size={16} strokeWidth={1.5} /> : <PanelLeftClose size={16} strokeWidth={1.5} />}
           <span className="nav-label">Collapse</span>
         </button>
       </div>

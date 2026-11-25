@@ -1,13 +1,3 @@
-.settings {
-  height: 100%;
-  overflow-y: auto;
-  padding: var(--space-10) var(--space-10) var(--space-14);
-}
-.set-head h1 {
-  font: var(--text-display);
-  letter-spacing: var(--tracking-display);
-  margin-bottom: var(--space-8);
-}
 
 .set-group {
   display: grid;

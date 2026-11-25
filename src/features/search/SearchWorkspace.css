@@ -110,8 +110,10 @@ button.ws-item-main:hover {
 
 /* ---------- Results ---------- */
 .ws-results {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
   min-height: 0;
 }
@@ -164,17 +166,51 @@ button.ws-item-main:hover {
   padding: var(--space-14) var(--space-3) 0 calc(var(--space-3) + 36px);
 }
 
-/* Narrow windows: the preview overlays the list instead of squeezing it. */
-@media (max-width: 1099px) {
-  .ws-results.has-preview {
-    grid-template-columns: minmax(0, 1fr);
-    position: relative;
-  }
-  .ws-results.has-preview .preview {
-    position: absolute;
-    inset: 0 0 0 auto;
-    width: min(var(--preview-w), 92%);
-    box-shadow: var(--shadow-overlay);
-    z-index: 20;
+/* Resize handle on the preview's left edge: a hairline that turns Signal on hover and focus. */
+.ws-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: calc(var(--preview-w) - 4px);
+  width: 8px;
+  z-index: 10;
+  cursor: col-resize;
+  touch-action: none;
+}
+.ws-resize::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.ws-resize:hover::after,
+.ws-resize:focus-visible::after {
+  background: var(--signal);
+}
+.ws-resize:focus-visible {
+  outline: none;
+}
+
+/* Too narrow to keep a 600 px reading column beside the preview: it becomes a sheet over the right
+   edge. Non-modal, because arrow keys in the results list drive it; Esc or the close button dismiss it. */
+.ws-results.is-overlay.has-preview {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ws-results.is-overlay .preview {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(var(--preview-w), 92%);
+  box-shadow: var(--shadow-float);
+  z-index: 20;
+  animation: sheet-in var(--dur-3) var(--ease-out);
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
   }
 }

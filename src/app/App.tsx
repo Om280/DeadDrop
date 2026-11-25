@@ -4,25 +4,17 @@ import { toast } from '../components/toastStore'
 import type { BackendInfo } from '../backend/types'
 import { Toaster } from '../components/Toaster'
 import { refreshStatus, useIndexState, useStatusPolling } from '../features/library/folders'
-import { LIBRARY_COPY, LibraryView } from '../features/library/LibraryView'
+import { LibraryView } from '../features/library/LibraryView'
 import { FOCUS_SEARCH_EVENT } from '../features/search/SearchField'
 import { SearchWorkspace } from '../features/search/SearchWorkspace'
 import { SettingsView } from '../features/settings/SettingsView'
 import { Sidebar } from '../layout/Sidebar'
-import { Topbar } from '../layout/Topbar'
-import { useRoute, type Route } from './routes'
+import { useRoute } from './routes'
 import './App.css'
 
 const Fixtures = import.meta.env.DEV ? lazy(() => import('../dev/Fixtures')) : null
 
 const NARROW = '(max-width: 1099px)'
-
-function titleOf(r: Route): string {
-  if (r.name === 'library') return `Library / ${LIBRARY_COPY[r.filter].title}`
-  if (r.name === 'settings') return 'Settings'
-  if (r.name === 'fixtures') return 'Design fixtures'
-  return 'Search'
-}
 
 export function App() {
   const [route, navigate] = useRoute()
@@ -80,9 +72,8 @@ export function App() {
 
   return (
     <div className={`app ${collapsed ? 'is-collapsed' : ''}`}>
-      <Sidebar route={route} navigate={navigate} collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} index={index} />
+      <Sidebar route={route} navigate={navigate} collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} index={index} info={info} />
       <main className="main">
-        <Topbar title={titleOf(route)} info={info} />
         <div className="view" key={route.name === 'library' ? 'library' : route.name}>
           {route.name === 'search' && <SearchWorkspace info={info} />}
           {route.name === 'library' && <LibraryView filter={route.filter} />}

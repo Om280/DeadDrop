@@ -1,5 +1,6 @@
 import { FolderPlus } from 'lucide-react'
-import type { LibraryFilter } from '../../app/routes'
+import { toHash, type LibraryFilter } from '../../app/routes'
+import { Page, SegmentedControl } from '../../components/editorial'
 import { EmptyState } from '../../components/EmptyState'
 import { Button } from '../../components/ui'
 import { useFolders } from './folders'
@@ -14,16 +15,25 @@ export const LIBRARY_COPY: Record<LibraryFilter, { title: string; what: string }
   recent: { title: 'Recent', what: 'Files modified or opened in the last 30 days.' },
 }
 
+const FILTERS = (Object.keys(LIBRARY_COPY) as LibraryFilter[]).map((f) => [f, LIBRARY_COPY[f].title] as const)
+
 /** Browsing by type. Lists real index rows once the indexer exists; until then, says so. */
 export function LibraryView({ filter }: { filter: LibraryFilter }) {
   const folders = useFolders()
   const c = LIBRARY_COPY[filter]
   return (
-    <div className="lib">
-      <header className="lib-head">
-        <h1>{c.title}</h1>
+    <Page title="Library" className="lib">
+      <div className="lib-head">
+        <SegmentedControl
+          label="File type"
+          value={filter}
+          options={FILTERS}
+          onChange={(f) => {
+            location.hash = toHash({ name: 'library', filter: f })
+          }}
+        />
         <p>{c.what}</p>
-      </header>
+      </div>
       <div className="lib-body">
         {folders.length === 0 ? (
           <EmptyState
@@ -45,6 +55,6 @@ export function LibraryView({ filter }: { filter: LibraryFilter }) {
           </EmptyState>
         )}
       </div>
-    </div>
+    </Page>
   )
 }
