@@ -1,7 +1,7 @@
 import { ChevronRight, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { call } from '../../backend'
-import type { AnswerMode, Citation, Claim, GenerationJob, LlmStatus } from '../../backend/types'
+import type { AnswerMode, Citation, Claim, GenerationJob, GroundedAnswer, LlmStatus } from '../../backend/types'
 import { RichText } from '../../components/RichText'
 import { Button, Progress } from '../../components/ui'
 import './GeneratedAnswer.css'
@@ -59,7 +59,7 @@ function ClaimText({ c, citations, onCite }: { c: Claim; citations: Citation[]; 
  * The model-written answer. Nothing is shown until the whole answer has been validated against
  * its evidence; while it is being written only progress is visible.
  */
-export function GeneratedAnswer({ query, onCite }: { query: string; onCite: (c: Citation) => void }) {
+export function GeneratedAnswer({ query, onCite, onDone }: { query: string; onCite: (c: Citation) => void; onDone?: (r: GroundedAnswer | null) => void }) {
   const [llm, setLlm] = useState<LlmStatus | null>(null)
   const [mode, setMode] = useState<AnswerMode | 'auto'>('auto')
   const [job, setJob] = useState<GenerationJob | null>(null)
@@ -89,6 +89,12 @@ export function GeneratedAnswer({ query, onCite }: { query: string; onCite: (c: 
       stop = true
     }
   }, [query, mode, usable])
+
+  // Tell the answer panel what was written, so it can avoid repeating the same sentences as quotations.
+  const liveDone = job && job.query === query && (mode === 'auto' || job.mode === mode) && job.state === 'done' ? (job.result ?? null) : null
+  useEffect(() => {
+    onDone?.(liveDone)
+  }, [liveDone, onDone])
 
   if (!llm) return null
   if (!usable) {

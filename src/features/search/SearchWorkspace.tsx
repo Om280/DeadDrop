@@ -3,7 +3,7 @@ import { ArrowLeft, FolderOpen, FolderPlus, History, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { answer, search } from '../../backend'
-import type { Answer, BackendInfo, SearchResponse, SearchResult } from '../../backend/types'
+import type { Answer, BackendInfo, SearchResponse, SearchResult, GroundedAnswer } from '../../backend/types'
 import { EmptyState } from '../../components/EmptyState'
 import { Button, IconButton, Progress, SectionLabel } from '../../components/ui'
 import { formatCount, formatRelative, splitPath } from '../../lib/format'
@@ -35,6 +35,7 @@ export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
   const [submitted, setSubmitted] = useState<string | null>(null)
   const [response, setResponse] = useState<SearchResponse | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [generatedResult, setGeneratedResult] = useState<GroundedAnswer | null>(null)
   const [focusPage, setFocusPage] = useState<number | undefined>(undefined)
   const [ans, setAns] = useState<{ loading: boolean; data: Answer | null }>({ loading: false, data: null })
   const request = useRef(0)
@@ -111,9 +112,11 @@ export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
               <AnswerPanel
                 answer={ans.data}
                 loading={ans.loading}
+                generatedResult={generatedResult}
                 generated={
                   <GeneratedAnswer
                     query={submitted}
+                    onDone={setGeneratedResult}
                     onCite={(c) => {
                       setSelectedId(c.documentId)
                       setFocusPage(c.page)

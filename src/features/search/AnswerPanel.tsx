@@ -1,6 +1,6 @@
-import type { Answer, Citation, Statement } from '../../backend/types'
+import type { Answer, Citation, GroundedAnswer, Statement } from '../../backend/types'
 import { Progress } from '../../components/ui'
-import { coverageLine } from './answerText'
+import { coverageLine, repeatedInClaims } from './answerText'
 import './AnswerPanel.css'
 
 function Cites({ cites, citations, onCite }: { cites: number[]; citations: Citation[]; onCite: (c: Citation) => void }) {
@@ -34,12 +34,21 @@ function Line({ s, citations, onCite }: { s: Statement; citations: Citation[]; o
  * The grounded answer. Order: synthesis (if a local model is installed), then what the files
  * literally say, then concepts and sources. Every number opens its passage.
  */
+/** The quoted extract minus sentences the generated answer already states from the same passage. */
+function withoutRepeats(answer: Answer, g: GroundedAnswer): Statement[] {
+  const chunks = (cites: number[], list: Citation[]) => cites.flatMap((n) => (list[n - 1] ? [list[n - 1].chunkId] : []))
+  const claims = [g.overview, ...g.claims, g.conclusion].flatMap((c) => (c ? [{ text: c.text, chunks: chunks(c.cites, g.citations) }] : []))
+  const repeated = repeatedInClaims(answer.extract.map((s) => ({ text: s.text, chunks: chunks(s.cites, answer.citations) })), claims)
+  return answer.extract.filter((_, i) => !repeated[i])
+}
+
 export function AnswerPanel({
   answer,
   loading,
   onCite,
   onConcept,
   generated,
+  generatedResult,
 }: {
   answer: Answer | null
   loading: boolean
@@ -47,6 +56,8 @@ export function AnswerPanel({
   onConcept: (label: string) => void
   /** The local model's grounded explanation, shown above the quotes when a model is installed. */
   generated?: React.ReactNode
+  /** The finished generated answer, if any: quotations it already states are not repeated below it. */
+  generatedResult?: GroundedAnswer | null
 }) {
   if (loading && !answer) {
     return (
@@ -62,6 +73,7 @@ export function AnswerPanel({
     )
   }
   if (!answer) return null
+  const extract = generatedResult ? withoutRepeats(answer, generatedResult) : answer.extract
   const used = new Set([...answer.extract, ...(answer.synthesis?.statements ?? [])].flatMap((s) => s.cites)).size
   return (
     <section className={`ans is-${answer.coverage}`} aria-label="Answer">
@@ -87,13 +99,13 @@ export function AnswerPanel({
         </div>
       )}
 
-      {answer.extract.length > 0 && (
+      {extract.length > 0 && (
         <div className="ans-block">
           <h3 className="ans-sub">
             What your files say, word for word <span className="mono">quoted, not rewritten</span>
           </h3>
           <div className="ans-quotes">
-            {answer.extract.map((s, i) => (
+            {extract.map((s, i) => (
               <Line key={i} s={s} citations={answer.citations} onCite={onCite} />
             ))}
           </div>
