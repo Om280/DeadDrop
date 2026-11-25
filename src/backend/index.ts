@@ -1,6 +1,6 @@
 import { checkOpen } from './openPolicy'
 import { createSupervisor, type CoreHealth } from './supervisor'
-import type { BackendInfo, CoreStatus, SearchResponse } from './types'
+import type { AnswerResponse, BackendInfo, CoreStatus, SearchResponse } from './types'
 
 export { checkOpen } from './openPolicy'
 
@@ -113,6 +113,17 @@ export async function search(query: string): Promise<SearchResponse> {
   if (!c.send) return { status: 'unavailable', reason: 'browser' }
   try {
     return await call<SearchResponse>('search', { query })
+  } catch (e) {
+    return { status: 'error', message: String((e as Error).message ?? e) }
+  }
+}
+
+/** Grounded answer for a question. Slower than search; callers show results first. */
+export async function answer(query: string): Promise<AnswerResponse> {
+  const c = await connect()
+  if (!c.send) return { status: 'unavailable', reason: 'browser' }
+  try {
+    return await call<AnswerResponse>('answer', { query })
   } catch (e) {
     return { status: 'error', message: String((e as Error).message ?? e) }
   }

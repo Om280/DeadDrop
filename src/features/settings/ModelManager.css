@@ -1,0 +1,84 @@
+.mm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.mm-hw {
+  font-size: 11px;
+  color: var(--color-text-3);
+}
+.mm-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-line-1);
+}
+.mm-model {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-line-1);
+}
+.mm-model.is-active {
+  box-shadow: inset 2px 0 0 var(--color-signal);
+  padding-left: var(--space-4);
+}
+.mm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--space-3);
+}
+.mm-head h3 {
+  font: var(--text-strong);
+  margin: 0;
+}
+.mm-spec {
+  font-size: 11px;
+  color: var(--color-text-3);
+}
+.mm-fit {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--color-text-4);
+}
+.fit-recommended .mm-fit {
+  color: var(--color-signal);
+}
+.fit-tight .mm-fit {
+  color: var(--color-amber);
+}
+.fit-insufficient .mm-fit {
+  color: var(--color-red);
+}
+.mm-desc {
+  font: var(--text-small);
+  color: var(--color-text-2);
+}
+.mm-reasons {
+  font: var(--text-small);
+  color: var(--color-text-3);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mm-reasons li::before {
+  content: '— ';
+  color: var(--color-text-4);
+}
+.mm-error {
+  font: var(--text-small);
+  color: var(--color-red);
+}
+.mm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.mm-state {
+  font-size: 11px;
+  color: var(--color-text-3);
+  margin-right: auto;
+}

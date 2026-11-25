@@ -81,7 +81,7 @@ export type FetchLike = (url: string, init?: { signal?: AbortSignal }) => Promis
  */
 export async function installModel(
   root: string,
-  opts: { manifest?: ModelManifest; fetchImpl?: FetchLike; onProgress?: (pct: number) => void; signal?: AbortSignal } = {},
+  opts: { manifest?: ModelManifest; fetchImpl?: FetchLike; onProgress?: (pct: number) => void; onPhase?: (phase: 'downloading' | 'verifying' | 'installing') => void; signal?: AbortSignal } = {},
 ): Promise<void> {
   const m = opts.manifest ?? BGE_SMALL
   const fetchImpl = opts.fetchImpl ?? fetch
@@ -89,6 +89,7 @@ export async function installModel(
   let received = 0
   const staging = join(root, `.download-${randomBytes(6).toString('hex')}`)
   try {
+    opts.onPhase?.('downloading')
     for (const f of m.files) {
       const url = `https://huggingface.co/${m.repo}/resolve/${m.revision}/${f.path}`
       const res = await fetchImpl(url, { signal: opts.signal })
@@ -113,6 +114,9 @@ export async function installModel(
       if (size !== f.size) throw new Error(`Incomplete download: ${f.path}`)
       if (h.digest('hex') !== f.sha256) throw new Error(`Checksum mismatch: ${f.path}`)
     }
+    opts.onPhase?.('verifying') // every file's size and SHA-256 were checked while streaming; nothing unverified reaches this point
+    opts.signal?.throwIfAborted()
+    opts.onPhase?.('installing')
     const final = modelDir(root, m)
     await mkdir(dirname(final), { recursive: true })
     const old = `${final}.old-${randomBytes(4).toString('hex')}`

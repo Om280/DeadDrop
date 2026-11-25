@@ -31,7 +31,7 @@ function readPkg(dir: string, where: Pkg['where']): Pkg | null {
   const texts = readdirSync(dir)
     .filter((f) => /^(LICEN[CS]E|COPYING|NOTICE)/i.test(f))
     .sort()
-    .map((f) => readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n').trim())
+    .map((f) => readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trim())
   const repoUrl = typeof j.repository === 'string' ? j.repository : j.repository?.url
   return { name: j.name, version: j.version, license: lic, repo: repoUrl?.replace(/^git\+/, '').replace(/\.git$/, ''), texts, where }
 }

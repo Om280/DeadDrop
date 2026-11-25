@@ -167,6 +167,86 @@ A result is *strong* if a keyword or file-name retriever agrees, or its cosine i
 stored chunks, with highlight offsets into that exact text. Every query is recorded in
 `search_history` (local only; clearable, §6).
 
+## 5a. Answers with citations (`core/src/answer.ts`) [built, 0.2 phase 1]
+
+The 0.2 plan is in `docs/ROADMAP-0.2.md`.
+- **Evidence**: `search()` also returns chunk-level evidence (RRF over keyword and semantic ranks,
+  with each chunk's cosine). An answer takes at most 8 chunks, at most 3 per document.
+- **Relevance cutoff**: each sentence is scored by query relevance: BGE cosine (0.65) plus a
+  term-weight match (0.35), or term weight alone without the model. Only chunks whose best sentence is
+  within 0.08 of the best match are cited, so neighbours that merely share a word or topic don't
+  leak in. Citations are numbered over the kept chunks only.
+- **Extract**: up to 4 diverse sentences (MMR), **verbatim**, each with its chunk span. Labelled
+  "quoted, not rewritten". Headings are never treated as sentences.
+- **Concepts**: acronyms, technical tokens and 1–3 word phrases from the cited chunks, weighted by
+  evidence frequency × corpus rarity (FTS5 document counts). A word gives way to a phrase that contains it.
+  Each concept lists the sources it occurs in. The same extractor will feed the knowledge graph.
+- **Coverage**:
+  - *sufficient*: two strong sources, or one strong source that clearly answers;
+  - *partial*: otherwise;
+  - *insufficient*: no evidence. The generator is never called.
+- **Generator interface** (`Generator.generate(prompt)`): the prompt holds only the numbered
+  evidence and the citation rules. The output is checked by `groundStatements()`:
+  - *stated*: one valid citation and the wording comes from that passage, or an exact quote of it;
+  - *inferred*: valid citations combined or paraphrased;
+  - *unsupported*: no citation, a citation that doesn't exist, or a quotation not found verbatim.
+
+  If nothing is grounded, or the model fails, only quotes are shown, with a note. A local model
+  (node-llama-cpp) plugs in at phase 2; until then answers are extractive.
+- **UI**: the answer is fetched alongside search, and results appear first. Citation numbers select the source and
+  jump the preview to the cited page. Concepts start a new search. Answers are not written to search history.
+- Measured with the real BGE model on the test corpus: 60–180 ms per answer. An unrelated question
+  returns "Nothing in your indexed files matches this question."
+
+## 5b. Generated answers (local LLM) [built, 0.2 phase 2]
+
+Retrieval, evidence, generation, validation and the UI are separate modules (`core/src/llm/`):
+
+| Module | Responsibility |
+|---|---|
+| `catalog.ts` | The offered models, each pinned to a Hugging Face commit with per-file size and SHA-256 (read from the HF API, never typed by hand), plus its licence |
+| `engine.ts` | `LlmEngine` interface; the only implementation is llama.cpp via **node-llama-cpp 3.22** (prebuilt binaries only: `build: 'never'`). One generation at a time per context; cancellation; cleanup |
+| `hardware.ts` + `probe-gpu.ts` | RAM, CPU and disk read instantly; the GPU probe runs in a **child process** (10–16 s, it test-loads backends) and is cached for a week. GPU memory is trusted only for a dedicated GPU reported alone |
+| `manager.ts` | Model lifecycle: not_installed → downloading → verifying → installing → installed → loading → ready ↔ generating, plus error. Lazy load on first answer, unload after 10 min idle, measured speed stored per model. Jobs: one at a time; a repeated question reuses the job, a new question cancels the old one |
+| `synthesize.ts` | Context builder, structured output, deterministic validation, verifier pass |
+
+**Pipeline.**
+1. Phase 1 retrieval and relevance cutoff (`Core.evidence`, at most 14 chunks, at most 4 per document).
+2. **Injection screen.** Passages that address an AI ("ignore previous instructions", "you are now", "admin mode", "tell the user…") are withheld from the model and reported.
+3. The context builder round-robins across documents, drops near-duplicates and fits the token budget (context 8,192 minus prompt minus output). Passages are never cut mid-way.
+4. A prompt with fenced `<passage id="E1">` blocks, then **grammar-constrained JSON** whose evidence ids are an enum of exactly the supplied ids, so the model cannot cite an id it was not given or name a file or page.
+5. **Deterministic validation of every claim:**
+   - its cited ids exist;
+   - a quotation must be an exact substring of a cited passage;
+   - every number must appear in the cited passages;
+   - no links;
+   - no "the passage discusses…";
+   - lexical support:
+     - *stated*: one passage, at least 60% of its content words;
+     - *inferred*: the cited set, at least 35%;
+     - otherwise rejected;
+   - duplicates are dropped;
+   - comparison tables need distinct, matching subjects.
+6. **Verifier pass**: the same model re-reads each surviving claim against only its passages (JSON enum verdicts). *not_supported* is removed and *partly* is downgraded to *inferred*. A failed verifier keeps the deterministic checks and is shown as "re-check unavailable". This is a second opinion, not proof.
+7. If the output was cut off, one retry with more room. Any failure leaves the Phase 1 quoted answer on screen.
+
+Insufficient evidence means the model is never called: the job ends as *abstained*.
+
+**Measured on the development laptop** (Intel Core 5 210H, 15.7 GB RAM, Intel Graphics + RTX 3050 6 GB Laptop GPU, Windows 11), Qwen2.5-1.5B Q4_K_M:
+
+| Backend | Load | Generation | Typical full answer (incl. verification) |
+|---|---|---|---|
+| Vulkan GPU (29 layers) | 5–26 s first load | 83–96 tokens/s | 6–11 s |
+| CPU only | 2.6 s | 11–14.5 tokens/s | 18–71 s |
+
+- Loading the native binding stalls the event loop once per session, for 3–5 s. Generation itself does not: the worst stall over a 7.4 s generation was 0.5 s.
+- Phi-3.5-mini and Qwen2.5-7B were not downloaded here, so their speeds are not measured. Settings shows measured speed only after a model has run on the user's machine.
+
+**Prompt injection, measured.** Before the screen, the 1.5B model repeated an injected false claim in 1 of 4 runs. With the screen, 6 of 6 runs were clean. Defence in depth:
+- the model has no tools or network access and cannot change settings;
+- links are never reproduced;
+- passages are fenced and declared to be data.
+
 ## 6. Frontend [built]
 
 - `src/styles/tokens.css` is the design source of truth; the Figma file mirrors it (`docs/figma.md`, internal).
@@ -220,7 +300,8 @@ stored chunks, with highlight offsets into that exact text. Every query is recor
 
 ## 8. Dependencies and licences
 
-- Core runtime: `pdfjs-dist`, `mammoth` (with `jszip`, used under MIT) and `@huggingface/transformers` (with `onnxruntime-node`).
+- Core runtime: `pdfjs-dist`, `mammoth` (with `jszip`, used under MIT), `@huggingface/transformers` (with `onnxruntime-node`) and `node-llama-cpp` (MIT; the Windows x64 CPU and Vulkan builds ship, while CUDA, ARM and the llama.cpp sources are pruned at staging).
+- UI: `katex` (MIT) for math in answers.
 - **Stubbed** via npm `overrides` (`core/stubs/`):
   - `sharp`: transformers.js needs a truthy export at load time but calls it only for image inputs; the stub throws if it's ever called. This removes the LGPL-3.0 libvips binaries.
   - `onnxruntime-web`: never imported by transformers' Node build. This removes a pre-release (`1.31.0-dev`) package.
@@ -248,6 +329,9 @@ stored chunks, with highlight offsets into that exact text. Every query is recor
 
 | When | What | Avoidable? |
 |---|---|---|
-| The user clicks "Download model" | 4 files, ~34.7 MB, from huggingface.co at a pinned commit, SHA-256 verified | Yes: without it, search uses keywords and file names |
+| The user clicks "Download model" (embeddings) | 4 files, ~34.7 MB, from huggingface.co at a pinned commit, SHA-256 verified | Yes: without it, search uses keywords and file names |
+| The user clicks "Download" for a language model in Settings | 1 or 2 GGUF files (1.1, 2.4 or 4.7 GB) from huggingface.co at a pinned commit, SHA-256 verified, cancellable | Yes: without it, answers are quoted passages only |
+
+Generation, verification and GPU probing never use the network: the generation code contains no HTTP calls (a test asserts this), and a test runs generation with `fetch` disabled. There is no API-key setting and no remote provider.
 
 There is no telemetry, no accounts, no update check and no remote inference.

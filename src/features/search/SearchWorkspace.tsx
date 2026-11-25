@@ -2,8 +2,8 @@ import { useNow } from '../../lib/useNow'
 import { ArrowLeft, FolderOpen, FolderPlus, History, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { search } from '../../backend'
-import type { BackendInfo, SearchResponse, SearchResult } from '../../backend/types'
+import { answer, search } from '../../backend'
+import type { Answer, BackendInfo, SearchResponse, SearchResult } from '../../backend/types'
 import { EmptyState } from '../../components/EmptyState'
 import { Button, IconButton, Progress, SectionLabel } from '../../components/ui'
 import { formatCount, formatRelative, splitPath } from '../../lib/format'
@@ -11,6 +11,8 @@ import { addFolderFlow } from '../library/useAddFolder'
 import { removeFolder, useFolders } from '../library/folders'
 import { PreviewPanel } from '../preview/PreviewPanel'
 import { clearHistory, forgetSearch, recordSearch, useHistory } from './history'
+import { AnswerPanel } from './AnswerPanel'
+import { GeneratedAnswer } from './GeneratedAnswer'
 import { ResultsList } from './Results'
 import { SearchField } from './SearchField'
 import './SearchWorkspace.css'
@@ -33,6 +35,8 @@ export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
   const [submitted, setSubmitted] = useState<string | null>(null)
   const [response, setResponse] = useState<SearchResponse | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [focusPage, setFocusPage] = useState<number | undefined>(undefined)
+  const [ans, setAns] = useState<{ loading: boolean; data: Answer | null }>({ loading: false, data: null })
   const request = useRef(0)
   const listRef = useRef<HTMLUListElement>(null)
 
@@ -48,6 +52,11 @@ export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
     }
     if (submitted === null) await withTransition(apply)
     else apply()
+    // The answer is slower than search: fetch both, show results as soon as they arrive.
+    setAns({ loading: true, data: null })
+    void answer(q).then((a) => {
+      if (id === request.current) setAns({ loading: false, data: a.status === 'ok' ? a.answer : null })
+    })
     const r = await search(q)
     if (id !== request.current) return // a newer search replaced this one
     setResponse(r)
@@ -88,10 +97,43 @@ export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
           <SearchField size="docked" value={input} onChange={setInput} onSubmit={run} onArrowDownOut={() => listRef.current?.focus()} />
         </div>
         <div className="ws-list-scroll">
-          <ResultsBody query={submitted} response={response} info={info} selectedId={selectedId} onSelect={setSelectedId} listRef={listRef} />
+          <ResultsBody
+            query={submitted}
+            response={response}
+            info={info}
+            selectedId={selectedId}
+            onSelect={(id) => {
+              setFocusPage(undefined)
+              setSelectedId(id)
+            }}
+            listRef={listRef}
+            answerPanel={
+              <AnswerPanel
+                answer={ans.data}
+                loading={ans.loading}
+                generated={
+                  <GeneratedAnswer
+                    query={submitted}
+                    onCite={(c) => {
+                      setSelectedId(c.documentId)
+                      setFocusPage(c.page)
+                    }}
+                  />
+                }
+                onCite={(c) => {
+                  setSelectedId(c.documentId)
+                  setFocusPage(c.page)
+                }}
+                onConcept={(label) => {
+                  setInput(label)
+                  void run(label)
+                }}
+              />
+            }
+          />
         </div>
       </div>
-      {selected && <PreviewPanel key={selected.documentId} result={selected} onClose={() => setSelectedId(null)} />}
+      {selected && <PreviewPanel key={`${selected.documentId}:${focusPage ?? ''}`} result={selected} initialPage={focusPage} onClose={() => setSelectedId(null)} />}
     </div>
   )
 }
@@ -204,6 +246,7 @@ function ResultsBody({
   selectedId,
   onSelect,
   listRef,
+  answerPanel,
 }: {
   query: string
   response: SearchResponse | null
@@ -211,6 +254,7 @@ function ResultsBody({
   selectedId: string | null
   onSelect: (id: string) => void
   listRef: React.RefObject<HTMLUListElement | null>
+  answerPanel?: React.ReactNode
 }) {
   if (!response) {
     return (
@@ -258,7 +302,12 @@ function ResultsBody({
       </div>
     )
   }
-  return <ResultsSection query={query} results={response.results} tookMs={response.tookMs} selectedId={selectedId} onSelect={onSelect} listRef={listRef} />
+  return (
+    <>
+      {answerPanel}
+      <ResultsSection query={query} results={response.results} tookMs={response.tookMs} selectedId={selectedId} onSelect={onSelect} listRef={listRef} />
+    </>
+  )
 }
 
 export function ResultsSection({

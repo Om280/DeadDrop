@@ -103,6 +103,41 @@ npm run core:e2e
 
 The table of what runs locally and what only runs in CI is in [ARCHITECTURE.md §9](ARCHITECTURE.md).
 
+## Local answers (optional language model)
+
+DeadDrop can write explanations, summaries and comparisons from your files with a language model that
+runs on your computer. Nothing is sent to an AI service and no API key exists.
+
+1. Open **Settings → Language model**. DeadDrop shows your RAM, CPU, disk and GPU, and recommends a model that fits:
+
+   | Model | Download | Licence |
+   |---|---|---|
+   | Qwen2.5 1.5B | 1.1 GB | Apache-2.0 |
+   | Phi-3.5 mini | 2.4 GB | MIT |
+   | Qwen2.5 7B | 4.7 GB | Apache-2.0 |
+
+2. Click **Download**. The files come from a pinned Hugging Face revision and are SHA-256 verified before use. Then click **Use this model**.
+3. Ask a question in Search. The quoted passages appear immediately; the written answer follows, with these parts:
+   - each claim marked **Stated** or **Inferred**;
+   - numbered citations that open the source;
+   - for comparisons, a table;
+   - a note of any statements removed because the files did not support them.
+
+   Choose an answer style (Summary, Detailed, Explain simply, Compare, Across documents, Topic overview), or leave it on Auto.
+   **Stop** cancels.
+
+With a GPU, answers take seconds. On a CPU they can take up to a minute.
+
+For development, the dev bridge works the same way. These commands run the real-model checks without the UI (the model must already be installed):
+
+```powershell
+$env:DEADDROP_LLM_TEST='1'; npx vitest run core/test/llm.real.test.ts
+```
+
+```powershell
+node core/scripts/llm-eval.ts .deaddrop-dev/models/llm qwen2.5-1.5b-instruct-q4km .deaddrop-dev/models
+```
+
 ## Security and privacy
 
 - **Open never runs code.** Only documents and images (pdf, docx, txt, md, csv, png, jpg) can be opened.

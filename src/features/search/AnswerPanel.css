@@ -1,0 +1,182 @@
+.ans {
+  margin: var(--space-1) var(--space-3) var(--space-6) calc(var(--space-3) + 36px);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-line-1);
+  animation: ans-in var(--dur-3) var(--ease-out);
+}
+@keyframes ans-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.ans-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.ans-meta {
+  font-size: 11px;
+  color: var(--color-text-4);
+}
+.ans.is-sufficient .ans-meta {
+  color: var(--color-text-3);
+}
+.ans.is-partial .ans-meta,
+.ans.is-insufficient .ans-meta {
+  color: var(--color-amber);
+}
+.ans-wait {
+  max-width: 240px;
+}
+
+.ans-block + .ans-block {
+  margin-top: var(--space-5);
+}
+.ans-sub {
+  font: var(--text-small);
+  font-weight: 520;
+  color: var(--color-text-2);
+  margin: 0 0 var(--space-2);
+}
+.ans-sub .mono {
+  margin-left: var(--space-2);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-text-4);
+}
+
+/* Quotes: a hairline rule, verbatim text, citations set like footnote marks. */
+.ans-quotes {
+  border-left: 1px solid var(--color-line-2);
+  padding-left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ans-synth {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ans-line {
+  font: 400 15px/24px var(--font-sans);
+  letter-spacing: -0.004em;
+  color: var(--color-text-1);
+  max-width: 68ch;
+}
+.ans-quotes .ans-line {
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--color-text-2);
+}
+.ans-line.is-inferred .ans-text {
+  color: var(--color-text-2);
+}
+.ans-line.is-unsupported .ans-text {
+  color: var(--color-text-4);
+  text-decoration: line-through;
+  text-decoration-color: var(--color-line-3);
+}
+.ans-flag {
+  margin-left: var(--space-2);
+  font-size: 10.5px;
+  color: var(--color-amber);
+}
+
+.cite {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 3px;
+  padding: 0 3px;
+  border-radius: var(--radius-1);
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--color-signal);
+  box-shadow: inset 0 0 0 1px var(--color-signal-line);
+  vertical-align: 2px;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+.cite:hover {
+  background: var(--color-signal);
+  color: var(--color-signal-ink);
+}
+
+.ans-note {
+  margin-top: var(--space-4);
+  font: var(--text-small);
+  color: var(--color-text-3);
+}
+
+.ans-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+.ans-row .ans-sub {
+  margin: 2px 0 0;
+  color: var(--color-text-3);
+  font-weight: 400;
+}
+.ans-concepts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-4);
+}
+.concept {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--text-small);
+  color: var(--color-text-1);
+  background-image: linear-gradient(var(--color-signal-line), var(--color-signal-line));
+  background-size: 0 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size var(--dur-2) var(--ease-out);
+}
+.concept:hover {
+  background-size: 100% 1px;
+}
+.concept i {
+  width: 5px;
+  height: 5px;
+  background: var(--color-signal);
+}
+.ans-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ans-sources button {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: 100%;
+  font: var(--text-small);
+  color: var(--color-text-2);
+}
+.ans-sources button:hover {
+  color: var(--color-text-1);
+}
+.ans-n {
+  width: 14px;
+  font-size: 11px;
+  color: var(--color-signal);
+}
+.ans-src {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ans-where {
+  font-size: 11px;
+  color: var(--color-text-4);
+  white-space: nowrap;
+}

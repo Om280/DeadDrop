@@ -10,6 +10,7 @@ import { formatCount } from '../../lib/format'
 import { refreshStatus, removeFolder, useCoreStatus, useFolders } from '../library/folders'
 import { addFolderFlow } from '../library/useAddFolder'
 import { clearHistory, useHistory } from '../search/history'
+import { ModelManager } from './ModelManager'
 import './SettingsView.css'
 
 function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
@@ -108,11 +109,15 @@ export function SettingsView({ info }: { info: BackendInfo | null }) {
         )}
       </Group>
 
+      <Group title="Language model" note="Writes explanations from your files, locally. Optional: search and quoted answers work without it.">
+        <ModelManager />
+      </Group>
+
       <Group title="Privacy">
         <ul className="set-bullets">
           <li>Files, extracted text, embeddings and search history stay on this computer.</li>
           <li>No accounts, no telemetry, no cloud inference.</li>
-          <li>The network is used once: the model download you approve.</li>
+          <li>The network is used only for model downloads you start. No AI service, API key or account is involved.</li>
         </ul>
       </Group>
 

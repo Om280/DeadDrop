@@ -1,0 +1,209 @@
+.gen {
+  margin-bottom: var(--space-6);
+}
+.gen-off p,
+.gen-note {
+  font: var(--text-small);
+  color: var(--color-text-3);
+}
+.gen-note.is-error {
+  color: var(--color-amber);
+}
+.gen-link {
+  color: var(--color-text-1);
+  text-decoration: underline;
+  text-decoration-color: var(--color-signal-line);
+  text-underline-offset: 3px;
+}
+
+.gen-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.gen-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.gen-modes button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-1);
+  font: var(--text-small);
+  color: var(--color-text-3);
+  transition:
+    color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out);
+}
+.gen-modes button:hover:not(:disabled) {
+  color: var(--color-text-1);
+  background: var(--color-bg-2);
+}
+.gen-modes button.is-on {
+  color: var(--color-text-1);
+  background: var(--color-bg-3);
+  box-shadow: inset 0 -1px 0 var(--color-signal);
+}
+.gen-modes button:disabled {
+  opacity: 0.4;
+}
+.gen-model {
+  font-size: 11px;
+  color: var(--color-text-4);
+  white-space: nowrap;
+}
+
+.gen-progress {
+  display: grid;
+  grid-template-columns: 160px auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 11px;
+  color: var(--color-text-3);
+}
+.gen-progress .btn {
+  justify-self: start;
+}
+
+/* The answer reads like a page: a large title, a lead paragraph, then numbered claims. */
+.gen-answer {
+  animation: gen-in var(--dur-3) var(--ease-out);
+}
+@keyframes gen-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.gen-title {
+  font: 600 22px/28px var(--font-sans);
+  letter-spacing: -0.018em;
+  margin: 0 0 var(--space-3);
+  max-width: 34ch;
+}
+.gen-overview {
+  font: 400 16px/26px var(--font-sans);
+  color: var(--color-text-1);
+  max-width: 66ch;
+}
+.gen-claims {
+  counter-reset: claim;
+  margin: var(--space-5) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 70ch;
+}
+.gen-claim {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+.gen-claim p {
+  font: 400 15px/24px var(--font-sans);
+  color: var(--color-text-1);
+}
+.gen-kind {
+  font-size: 10.5px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--color-text-3);
+}
+.gen-claim.is-inferred p {
+  color: var(--color-text-2);
+}
+.gen-claim.is-inferred .gen-kind {
+  color: var(--color-amber);
+}
+.gen-quote {
+  display: block;
+  margin-top: 6px;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-signal-line);
+  font: var(--text-small);
+  color: var(--color-text-3);
+  quotes: '“' '”';
+}
+.gen-conclusion {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line-1);
+  font: 400 15px/24px var(--font-sans);
+  color: var(--color-text-2);
+  max-width: 66ch;
+}
+
+.gen-table-wrap {
+  margin-top: var(--space-5);
+  overflow-x: auto;
+}
+.gen-table {
+  border-collapse: collapse;
+  font: var(--text-small);
+  min-width: 100%;
+}
+.gen-table th,
+.gen-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px var(--space-4) 10px 0;
+  border-bottom: 1px solid var(--color-line-1);
+}
+.gen-table thead th {
+  font-weight: 520;
+  color: var(--color-text-1);
+  border-bottom-color: var(--color-line-2);
+}
+.gen-table tbody th {
+  font-weight: 400;
+  color: var(--color-text-3);
+  white-space: nowrap;
+}
+.gen-table td {
+  color: var(--color-text-1);
+}
+.gen-missing {
+  color: var(--color-text-4);
+}
+
+.gen-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  font-size: 11px;
+  color: var(--color-text-4);
+}
+.gen-rejected-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-amber);
+}
+.gen-rejected-toggle svg {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.gen-rejected-toggle svg.is-open {
+  transform: rotate(90deg);
+}
+.gen-rejected {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font: var(--text-small);
+  color: var(--color-text-4);
+  animation: gen-in var(--dur-2) var(--ease-out);
+}
+.gen-rejected .mono {
+  font-size: 10.5px;
+  color: var(--color-amber);
+  margin-left: 6px;
+}
+.math .katex {
+  font-size: 1.05em;
+}

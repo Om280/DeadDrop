@@ -14,6 +14,7 @@
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
     "mammoth": "^1.13.0",
+    "node-llama-cpp": "^3.22.3",
     "onnxruntime-web": "file:./stubs/onnxruntime-web",
     "pdfjs-dist": "^6.5.438",
     "sharp": "file:./stubs/sharp"

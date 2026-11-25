@@ -69,3 +69,96 @@ export interface CoreStatus {
   counts: { documents: number; indexed: number; skipped: number; errors: number; chunks: number; embedded: number }
   issues: { path: string; error: string }[]
 }
+
+/** core/src/answer.ts: an answer grounded in cited chunks. */
+export interface Citation {
+  n: number
+  documentId: string
+  chunkId: number
+  name: string
+  path: string
+  ext: string
+  family: FileFamily
+  page?: number
+  heading?: string
+  source: 'text' | 'ocr'
+}
+export interface Statement {
+  text: string
+  kind: 'stated' | 'inferred' | 'unsupported'
+  cites: number[]
+}
+export interface Answer {
+  query: string
+  coverage: 'sufficient' | 'partial' | 'insufficient'
+  extract: Statement[]
+  synthesis?: { model: string; statements: Statement[] }
+  concepts: { label: string; weight: number; cites: number[] }[]
+  citations: Citation[]
+  note?: string
+  tookMs: number
+}
+export type AnswerResponse = { status: 'ok'; answer: Answer } | { status: 'unavailable'; reason: string } | { status: 'error'; message: string }
+
+/** core/src/llm/manager.ts */
+export type LlmState = 'not_installed' | 'downloading' | 'verifying' | 'installing' | 'installed' | 'loading' | 'ready' | 'generating' | 'error'
+export interface LlmModelInfo {
+  id: string
+  name: string
+  tier: 'light' | 'balanced' | 'quality'
+  params: string
+  quant: string
+  licence: string
+  licenceUrl: string
+  description: string
+  ramGB: number
+  contextSize: number
+  sizeBytes: number
+  revision: string
+  installed: boolean
+  measuredTokPerSec: number | null
+  fit: 'recommended' | 'compatible' | 'tight' | 'insufficient'
+  reasons: string[]
+}
+export interface LlmStatus {
+  active: string | null
+  state: LlmState
+  progress?: number
+  error?: string
+  installing: string | null
+  backend: string | null
+  hardware: { os: string; cpu: { model: string; threads: number }; ramTotalGB: number; ramFreeGB: number; diskFreeGB: number | null; gpu: { backend: string; names: string[]; dedicated: boolean; vramTotalGB?: number } | null; gpuPending?: boolean }
+  models: LlmModelInfo[]
+  storageBytes: number
+}
+
+/** core/src/llm/synthesize.ts */
+export type AnswerMode = 'summary' | 'detailed' | 'simple' | 'compare' | 'synthesis' | 'overview'
+export interface Claim {
+  text: string
+  kind: 'stated' | 'inferred'
+  cites: number[]
+  quote?: { text: string; n: number }
+}
+export interface GroundedAnswer {
+  mode: AnswerMode
+  model: string
+  title: string
+  overview: Claim | null
+  claims: Claim[]
+  comparison?: { subjects: string[]; rows: { aspect: string; cells: { subject: string; text: string; cites: number[] }[] }[] }
+  conclusion: Claim | null
+  rejected: { text: string; reason: string }[]
+  citations: Citation[]
+  stats: { evidence: number; documents: number; promptTokens: number; outputTokens: number; ms: number; tokensPerSecond: number; verified: boolean }
+}
+export interface GenerationJob {
+  id: string
+  query: string
+  mode: AnswerMode
+  state: 'retrieving' | 'loading' | 'generating' | 'verifying' | 'done' | 'abstained' | 'error' | 'cancelled'
+  tokens: number
+  result?: GroundedAnswer
+  note?: string
+  error?: string
+}

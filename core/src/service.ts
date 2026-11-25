@@ -1,10 +1,13 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { answer, type Generator } from './answer.ts'
 import { openDb, purgeDeleted, readStats, type Db } from './db.ts'
 import { loadEmbedder, MODEL } from './embed.ts'
 import { addFolder, indexAll, listFolders, removeFolder, type Progress } from './indexer.ts'
 import { BGE_SMALL, installModel } from './model.ts'
 import { ExtractPool } from './pool.ts'
+import { Jobs, LlmManager, type EngineFactory } from './llm/manager.ts'
+import type { Evidence } from './llm/synthesize.ts'
 import { search, VectorIndex } from './search.ts'
 import type { Embedder, IndexState } from './types.ts'
 
@@ -17,6 +20,8 @@ export class Core {
   readonly db: Db
   readonly dataDir: string
   embedder: Embedder | null = null
+  /** Optional local generative model (phase 2: llama.cpp). Answers work without it. */
+  generator: Generator | null = null
   model: ModelState = { state: 'missing' }
   private vectors = new VectorIndex()
   private progress: Progress | null = null
@@ -26,11 +31,17 @@ export class Core {
   private pool: ExtractPool | null
   private running: Promise<void> | null = null
 
-  constructor(dataDir: string, embedder?: Embedder, opts: { pool?: ExtractPool | null } = {}) {
+  readonly llm: LlmManager
+  readonly jobs: Jobs
+
+  constructor(dataDir: string, embedder?: Embedder, opts: { pool?: ExtractPool | null; engineFactory?: EngineFactory; gpuProbe?: () => Promise<{ gpu: null }> } = {}) {
     mkdirSync(dataDir, { recursive: true })
     this.dataDir = dataDir
     this.db = openDb(join(dataDir, 'deaddrop.db'))
     this.pool = opts.pool === undefined ? new ExtractPool() : opts.pool
+    this.llm = new LlmManager(join(dataDir, 'models', 'llm'), this.db, opts.engineFactory, opts.gpuProbe)
+    this.jobs = new Jobs(this.llm, (q) => this.evidence(q))
+    void this.llm.refresh()
     if (embedder) {
       this.embedder = embedder
       this.model = { state: 'ready' }
@@ -97,8 +108,10 @@ export class Core {
     this.abort?.abort()
   }
 
-  /** Stops indexing, terminates extraction workers and closes the database. */
+  /** Stops indexing and generation, releases the model, terminates extraction workers and closes the database. */
   async close(): Promise<void> {
+    this.jobs.cancelAll()
+    await this.llm.close().catch(() => {})
     this.cancelIndex()
     await this.running?.catch(() => {})
     await this.pool?.close()
@@ -129,8 +142,28 @@ export class Core {
   async search(query: string) {
     if (readStats(this.db).indexed === 0) return { status: 'unavailable' as const, reason: 'no_index' as const }
     const e = this.embedder
-    const r = await search(this.db, query, { embedder: e, vectors: this.vectors, strongCosine: e?.strongCosine, floor: e?.floor })
-    return { status: 'ok' as const, ...r }
+    const { results, tookMs } = await search(this.db, query, { embedder: e, vectors: this.vectors, strongCosine: e?.strongCosine, floor: e?.floor })
+    return { status: 'ok' as const, results, tookMs }
+  }
+
+  async answer(query: string) {
+    if (readStats(this.db).indexed === 0) return { status: 'unavailable' as const, reason: 'no_index' as const }
+    const a = await answer(this.db, query, { embedder: this.embedder, vectors: this.vectors, generator: this.generator })
+    return { status: 'ok' as const, answer: a }
+  }
+
+  /**
+   * Evidence for generation: the Phase 1 pipeline's relevance-filtered, cited chunks (more of them),
+   * with their full text. The model sees only these.
+   */
+  async evidence(query: string) {
+    const a = await answer(this.db, query, { embedder: this.embedder, vectors: this.vectors, maxEvidence: 14, perDocument: 4 })
+    const text = this.db.prepare('select content from chunks where id = ?')
+    const evidence: Evidence[] = a.citations.flatMap((c, i) => {
+      const row = text.get(c.chunkId) as { content: string } | undefined // a document deleted mid-query simply drops out
+      return row ? [{ ...c, id: `E${i + 1}`, text: row.content, rank: i, score: 1 / (i + 1) }] : []
+    })
+    return { coverage: a.coverage, evidence, note: a.note, suggestions: a.concepts.map((c) => c.label).slice(0, 5) }
   }
 
   problems(limit = 200) {
@@ -183,6 +216,36 @@ export class Core {
         return this.problems()
       case 'search':
         return this.search(str('query').slice(0, 500))
+      case 'answer':
+        return this.answer(str('query').slice(0, 500))
+      case 'llm.status':
+        return this.llm.status()
+      case 'llm.install':
+        this.llm.startInstall(str('id'))
+        return true
+      case 'llm.cancelInstall':
+        this.llm.cancelInstall()
+        return true
+      case 'llm.select':
+        await this.llm.select(str('id'))
+        return true
+      case 'llm.load':
+        await this.llm.acquire()
+        return true
+      case 'llm.unload':
+        await this.llm.unload()
+        return true
+      case 'llm.verify':
+        return this.llm.verify(str('id'))
+      case 'llm.remove':
+        await this.llm.remove(str('id'))
+        return true
+      case 'generate.start':
+        return this.jobs.start(str('query').slice(0, 500), params.mode)
+      case 'generate.get':
+        return this.jobs.get(str('id'))
+      case 'generate.cancel':
+        return this.jobs.cancel(str('id'))
       default:
         throw new Error(`Unknown method: ${method}`)
     }

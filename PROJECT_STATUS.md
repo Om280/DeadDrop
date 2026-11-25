@@ -1,6 +1,46 @@
 # DeadDrop — Project status
 
-Last updated: 2026-11-25 (after the pre-GitHub audit fixes)
+Last updated: 2026-11-25 (0.2 phase 2: local generative answers)
+
+## 0.2 — Local knowledge intelligence (in progress)
+Plan, runtime evaluation and the graph data model: [docs/ROADMAP-0.2.md](docs/ROADMAP-0.2.md).
+
+| Phase | State |
+|---|---|
+| 1. Answer pipeline: evidence, verbatim extract, concepts, coverage, grounding check, generator interface, answer panel with clickable citations | **Done locally, not committed** |
+| 2. Local generative model: model manager, hardware recommendations, grounded generation, verification, answer styles | **Done locally, not committed.** Measured with Qwen2.5-1.5B (see below) |
+| 3. Concept layer (migration 3: mentions, edges with provenance, topics) | Not started |
+| 4. Explore (global graph) · 5. Search redesign · 6. PDF preview · 7. OCR · 8. Watcher, Library, Collections · 9. Polish | Not started |
+
+Phase 1 verification: 142 tests pass (24 new: answer pipeline, grounding, concepts, answer panel).
+Type-check and build are clean. With the real BGE model, answers take 60–180 ms. Live in the dev bridge, a citation click selected the source and opened it in the preview.
+Known gaps: answers are extractive only until phase 2; concept extraction is lexical, so it can be noisy
+(e.g. "current flows"); citation clicks set the page, but the original PDF page isn't rendered until phase 6.
+
+### Phase 2 verification (2026-11-25)
+- `npm test`: **205 passed**, 3 skipped (the opt-in real-model tests).
+  - 56 LLM unit tests with a deterministic fake engine: modes, context packing, schema, every grounding rule, injection screening, verifier, truncation retry, cancellation, jobs, manager states, hardware recommendations, and no remote providers.
+  - 5 UI tests for the generated answer.
+- Opt-in real-model tests (`DEADDROP_LLM_TEST=1`): offline generation, injection resistance, unload and reload. **6 of 6 consecutive passes** after adding the injection screen; before it, 1 failure in 4.
+- Real-model evaluation (`core/scripts/llm-eval.ts`):
+  - The answers were correct: "0.7 V", forward and reverse bias, page replacement.
+  - Abstained on "capital of France".
+  - Fabricated quotes about FIFO were rejected.
+  - Speed: see ARCHITECTURE.md §5b.
+- Live in the dev bridge:
+  - Settings listed the models with hardware fit (RTX 3050 detected as dedicated).
+  - Selecting the installed model worked.
+  - A comparison question produced a validated table and stated claims in 24.7 s, including the first load.
+  - A beginner explanation took 7.2 s.
+- Type-check clean. Production build OK. Staged core 165.4 MB (49.8 MB before node-llama-cpp's CPU and Vulkan builds). Sidecar smoke test OK.
+
+### Phase 2 limitations
+- Only Qwen2.5-1.5B was downloaded and measured here. Phi-3.5-mini and Qwen2.5-7B are pinned and verified by hash at install but were not run on this machine.
+- The first answer of a session pauses other core requests for 3–5 s while llama.cpp's native binding loads.
+- Small models sometimes produce thin answers (one claim, or a removed table); the validators prefer omission to error.
+- Installer size grows by roughly 110 MB uncompressed (the llama.cpp CPU and Vulkan builds). Compressed size is measured by CI.
+- The verifier is the same small model: it is a conservative second check, not a guarantee.
+- No Figma screens for Phase 2 (Starter call budget); the UI follows the existing tokens.
 
 ## Workflow
 - There is no Rust or MSVC on the development machine, by decision. The indexing and search core is TypeScript on

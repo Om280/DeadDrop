@@ -12,13 +12,13 @@ import './PreviewPanel.css'
 
 const FAMILY_NAME = { pdf: 'PDF', document: 'Document', image: 'Image', code: 'Source code', data: 'Data', text: 'Text' }
 
-export function PreviewPanel({ result, onClose }: { result: SearchResult; onClose: () => void }) {
+export function PreviewPanel({ result, onClose, initialPage }: { result: SearchResult; onClose: () => void; initialPage?: number }) {
   const pages = useMemo(
     () => [...new Set(result.passages.map((p) => p.page).filter((p): p is number => p !== undefined))].sort((a, b) => a - b),
     [result],
   )
   // The panel is keyed by document, so this resets per result without an effect.
-  const [page, setPage] = useState<number | undefined>(pages[0])
+  const [page, setPage] = useState<number | undefined>(initialPage ?? pages[0])
 
   const act = (fn: (p: string) => Promise<void>, what: string) => async () => {
     try {

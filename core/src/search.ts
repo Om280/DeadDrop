@@ -112,6 +112,8 @@ export interface SearchOptions {
   strongCosine?: number
   floor?: number
   limit?: number
+  /** Write the query to search_history (default true). Internal callers pass false. */
+  record?: boolean
 }
 
 /**
@@ -120,11 +122,24 @@ export interface SearchOptions {
  * document-level ranks because their raw scores are not comparable. An exact file-name match
  * is pinned first. Results carry which retrievers found them and a strong/weak confidence.
  */
-export async function search(db: Db, query: string, o: SearchOptions = {}): Promise<{ results: SearchResult[]; tookMs: number }> {
+/** A retrieved chunk ranked for synthesis: chunk-level RRF over keyword and semantic ranks. */
+export interface EvidenceChunk {
+  chunkId: number
+  documentId: number
+  score: number
+  keyword: boolean
+  cosine?: number
+}
+
+export async function search(
+  db: Db,
+  query: string,
+  o: SearchOptions = {},
+): Promise<{ results: SearchResult[]; tookMs: number; evidence: EvidenceChunk[] }> {
   const t0 = performance.now()
   const q = query.trim()
   const ts = terms(q)
-  if (!q) return { results: [], tookMs: 0 }
+  if (!q) return { results: [], tookMs: 0, evidence: [] }
 
   // chunk id -> document id lookups are batched below
   const keywordChunks = ts.length
@@ -213,6 +228,22 @@ export async function search(db: Db, query: string, o: SearchOptions = {}): Prom
     }
   })
 
-  db.prepare('insert into search_history(query, searched_at, result_count) values (?, ?, ?)').run(q, Date.now(), results.length)
-  return { results, tookMs: Math.round(performance.now() - t0) }
+  if (o.record !== false) db.prepare('insert into search_history(query, searched_at, result_count) values (?, ?, ?)').run(q, Date.now(), results.length)
+  // Chunk-level evidence for answers: fuse each chunk's keyword and semantic ranks, keep chunks of ranked documents.
+  const inRanked = new Set(ranked)
+  const ev = new Map<number, EvidenceChunk>()
+  keywordChunks.forEach((c, i) => {
+    const d = chunkDoc.get(c.id)
+    if (d !== undefined && inRanked.has(d)) ev.set(c.id, { chunkId: c.id, documentId: d, score: 1 / (RRF_K + i + 1), keyword: true })
+  })
+  semKept.forEach((c, i) => {
+    const d = chunkDoc.get(c.id)
+    if (d === undefined || !inRanked.has(d)) return
+    const e = ev.get(c.id) ?? { chunkId: c.id, documentId: d, score: 0, keyword: false }
+    e.score += 1 / (RRF_K + i + 1)
+    e.cosine = c.score
+    ev.set(c.id, e)
+  })
+  const evidence = [...ev.values()].sort((a, b) => b.score - a.score)
+  return { results, tookMs: Math.round(performance.now() - t0), evidence }
 }
