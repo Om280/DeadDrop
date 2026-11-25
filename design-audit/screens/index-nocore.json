@@ -1,0 +1,38 @@
+[
+  {
+    "file": "90-browser-preview-landing--1440x900.png",
+    "state": "90-browser-preview-landing",
+    "viewport": "1440x900",
+    "note": "No core running: browser preview landing"
+  },
+  {
+    "file": "91-browser-preview-search-unavailable--1440x900.png",
+    "state": "91-browser-preview-search-unavailable",
+    "viewport": "1440x900",
+    "note": "No core: search explains it runs in the desktop app"
+  },
+  {
+    "file": "92-browser-preview-settings--1440x900.png",
+    "state": "92-browser-preview-settings",
+    "viewport": "1440x900",
+    "note": "No core: settings without model manager"
+  },
+  {
+    "file": "90-browser-preview-landing--1280x800.png",
+    "state": "90-browser-preview-landing",
+    "viewport": "1280x800",
+    "note": "No core running: browser preview landing"
+  },
+  {
+    "file": "91-browser-preview-search-unavailable--1280x800.png",
+    "state": "91-browser-preview-search-unavailable",
+    "viewport": "1280x800",
+    "note": "No core: search explains it runs in the desktop app"
+  },
+  {
+    "file": "92-browser-preview-settings--1280x800.png",
+    "state": "92-browser-preview-settings",
+    "viewport": "1280x800",
+    "note": "No core: settings without model manager"
+  }
+]
