@@ -37,7 +37,7 @@ Historical references are untouched: `screens/` (0.1 audit), `screens/foundation
 | 1 | Legacy 10–10.5 px labels below the type minimum | Raised to 11 px (11.5 → 12) | e5cd178 |
 | 1 | Shortcuts not discoverable | `?` overlay (native modal dialog) | b3e52da |
 | 2 | High Contrast: selection, buttons and field outlines vanished (backgrounds and box-shadows are removed) | System-colour outlines | f1b02f0 |
-| 2 | High Contrast: highlighted search terms invisible (MarkText on Canvas); selected answer style unmarked | `mark` in Mark/MarkText; outline on any selected radio | this commit series |
+| 2 | High Contrast: highlighted search terms invisible (MarkText on Canvas); selected answer style unmarked | `mark` in Mark/MarkText; outline on any selected radio | b82bd28 |
 
 ## Verification
 - Full suite 234 passed (3 opt-in skipped in the plain run); real-model tests 3 passed; contrast 5 passed; type-check clean;
