@@ -1,7 +1,7 @@
 /**
  * Design audit capture: drives headless Chrome over the DevTools protocol (no Playwright needed)
  * against the running dev UI (npm run dev + npm run core:dev) and saves real screenshots.
- *   node design-audit/tools/capture.mjs [states=all|nocore] [widths=1920x1080,1440x900,1280x800] [theme=archive|obsidian] [subfolder]
+ *   node design-audit/tools/capture.mjs [states=all|nocore] [widths=1920x1080,1440x900,1280x800] [theme=light|dark] [subfolder]
  * Uses the test corpus in .deaddrop-dev only; never touches the user's own documents.
  */
 import { spawn } from 'node:child_process'
@@ -13,7 +13,7 @@ const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const BASE = 'http://localhost:1420'
 const mode = process.argv[2] ?? 'all'
 const sizes = (process.argv[3] ?? '1920x1080,1440x900,1280x800').split(',').map((s) => s.split('x').map(Number))
-const theme = process.argv[4] // archive | obsidian; omitted for the 0.1 baseline captures
+const theme = process.argv[4] // light | dark; omitted for the 0.1 baseline captures
 const OUT = new URL(`../screens/${process.argv[5] ? `${process.argv[5]}/` : ''}`, import.meta.url)
 mkdirSync(OUT, { recursive: true })
 
