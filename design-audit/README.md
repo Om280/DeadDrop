@@ -29,7 +29,8 @@ Status (2026-11-25): audit and proposal complete. **No application code, CSS, co
 
 ## Decisions (2026-11-25)
 
-- Art direction approved: Archive light default, Obsidian dark, terracotta Signal, Instrument Serif / Geist / Geist Mono, 12-column grid.
+- Art direction approved: Instrument Serif / Geist / Geist Mono, 12-column grid, editorial composition.
+- Colour: **Graphite** (neutral graphite + terracotta-coral) adopted on 2026-11-25, replacing Archive/Obsidian; see 03-art-direction.md §2.
 - Instrument Serif approved, bundled locally (OFL-1.1).
 - Figma skipped for now: this folder and `tokens.json` are the specification; the running app and its captures are the review
   environment. File `KeNuy80FXLpZMs0KVAYntF` is left unchanged; no Starter-plan calls are spent.

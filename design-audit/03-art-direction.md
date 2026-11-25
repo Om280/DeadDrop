@@ -8,7 +8,7 @@ Contrast values below were computed with [`tools/contrast.mjs`](tools/contrast.m
 > **DEADDROP — Information, recovered.**
 
 DeadDrop reads your files and hands back evidence. The interface should feel like the **reading room of an archive**, run with the
-discipline of a **scientific instrument**: quiet paper, black ink, one red pencil mark where it matters, and every number and source
+discipline of a **scientific instrument**: quiet graphite and ink, one coral mark where it matters, and every number and source
 accounted for.
 
 Three references, and what each contributes:
@@ -29,61 +29,78 @@ Rules that follow from it:
 
 ## 2. Themes
 
-**Archive (light) is the primary theme**: warm paper, near-black ink. **Obsidian (dark)** is a true companion, not an inversion:
-warm black, bone ink, a lighter terracotta. The theme follows the OS by default with a manual override in Settings.
+**Decision (2026-11-25): Graphite.** The owner chose the neutral graphite + terracotta-coral palette (a Gemini proposal,
+compared with the earlier Archive/Obsidian palette in `screens/graphite/decision/` before adoption). Type, layout and
+components are unchanged; only colour moved. **Graphite** (dark) uses the supplied values; **Graphite Light** is a designed
+counterpart (cool neutral paper, graphite ink), not an inversion. The theme follows the OS by default (System), with Light and
+Dark in Settings.
+
+Coral is a signal: the selected item, focus, and the one primary action per view. Data marks use a neutral slate so coral stays
+meaningful. Text on solid coral is `#232426`, never white (4.98:1 vs 3.12:1).
+
+Adjustments from the supplied values, all for contrast:
+- Dark muted text `#8A8F94` → `#8E9398` (4.30 → 4.52 on elevated surfaces).
+- Light needs two corals: `#D97757` for solid fills, `#A84B2A` for coral as text, focus and edges (`#D97757` reaches only
+  2.8:1 on a light canvas). Hence the extra tokens `--signal-fill` and `--signal-hover`.
+- Dark coral as text measures 4.49 on elevated surfaces, so it is never used for body text there (focus rings need 3:1).
+- The supplied success/warning/error (`#4ADE80`, `#FACC15`, `#F87171`) are kept for dark; they are bright, so status text should
+  stay short.
 
 ## 3. Colour tokens
 
-Naming is semantic. During migration the old names (`--color-bg-0` …) are aliased to these (see `06-implementation-plan.md` P1).
+Naming is semantic. The 0.1 names are aliased to these until the cleanup stage. Ratios computed from the shipped values.
 
-### 3.1 Archive (light)
+### 3.1 Graphite Light
 
-| Token | Hex | Role | Contrast notes |
+| Token | Hex | Role | Contrast |
 |---|---|---|---|
-| `--bg` | `#F3EFE6` | Window background (Archive paper) | — |
-| `--surface` | `#EAE4D8` | Sidebar, table header band, selected row | ink 14.4, ash 5.0 |
-| `--sunken` | `#E0D9CA` | Inputs, segmented-control track | **controls only**: ash 4.1, signal 4.1 fail body-text 4.5 |
-| `--paper` | `#FBF8F2` | Raised reading surfaces: preview sheet, menus, quotation blocks | ink 17.2 |
-| `--ink` | `#17150F` | Primary text | 15.9 on bg |
-| `--ink-2` | `#4A453B` | Secondary text | 8.3 on bg |
-| `--ash` | `#655F53` | Tertiary text, metadata, captions | 5.5 on bg (AA body) |
-| `--rule` | `#D3CBBA` | Hairline dividers (decorative, not a control boundary) | 1.4 on bg |
-| `--rule-strong` | `#857D6A` | Table head rule, control outlines | 3.6 on bg (≥ 3:1 for control boundaries). Amended in implementation from #A79E8B (2.3) |
-| `--signal` | `#B3401C` | Terracotta: current selection, one primary action, focus ring | 5.0 on bg; 4.1 on sunken (UI only) |
-| `--signal-ink` | `#FBF8F2` | Text on signal fill | 5.4 |
-| `--signal-wash` | `#F2DCD0` | Selected nav item / active citation background | — |
-| `--mineral` | `#46645E` | Data marks: retrieval signals, charts, graph edges, concept chips | 5.6 on bg |
-| `--mineral-wash` | `#DCE3DE` | Mineral fills (bars, chip backgrounds) | — |
-| `--success` | `#3B6B35` | Indexed, verified, complete | 5.5 on bg |
-| `--warning` | `#7A520A` | Partial coverage, indexing, stale | 6.0 on bg |
-| `--error` | `#A1281B` | Failed, removed claims | 6.5 on bg |
-| `--marker` | `#F1DFAE` | Search-term highlight background (ink text) | ink on marker 13.8 |
+| `--bg` | `#F5F5F4` | Canvas | — |
+| `--surface` | `#EBEBE9` | Sidebar, preview panel | — |
+| `--paper` | `#FFFFFF` | Elevated: menus, quotations, active segment | — |
+| `--sunken` | `#E4E4E2` | Hover, control tracks | — |
+| `--input` | `#FFFFFF` | Inputs | — |
+| `--ink` | `#1E1F21` | Primary text | 15.1 on canvas, 16.5 elevated |
+| `--ink-2` | `#4D5156` | Secondary text | 7.3 on canvas, 8.0 elevated |
+| `--ash` | `#62666B` | Muted text, metadata | 5.3 on canvas, 5.8 elevated |
+| `--rule` | `#DCDCDA` | Understated hairline | — |
+| `--rule-strong` | `#80848A` | Interactive boundaries | 3.4 on canvas |
+| `--signal` | `#A84B2A` | Coral as text, focus ring, selection edge | 5.2 on canvas, 4.7 sidebar |
+| `--signal-fill` | `#D97757` | Solid coral: the one primary action | — |
+| `--signal-hover` | `#E08668` | Primary action, hover | — |
+| `--signal-ink` | `#232426` | Text on coral | 5.0 on coral |
+| `--signal-wash` | `#F6E3DA` | Selected row / nav background | — |
+| `--mineral` | `#4F5F69` | Data marks (neutral slate) | 6.1 on canvas, 6.6 elevated |
+| `--mineral-wash` | `#E2E7EA` | Data-mark fills, chips | — |
+| `--success` | `#166534` | Indexed, verified | 6.5 on canvas, 7.1 elevated |
+| `--warning` | `#854D0E` | Partial coverage, removed claims | 6.3 on canvas, 6.9 elevated |
+| `--error` | `#B91C1C` | Failed | 5.9 on canvas, 6.5 elevated |
+| `--marker` | `#FBE7A6` | Search-term highlight | ink 13.4 |
 
-### 3.2 Obsidian (dark)
+### 3.2 Graphite (dark)
 
-| Token | Hex | Role | Contrast notes |
+| Token | Hex | Role | Contrast |
 |---|---|---|---|
-| `--bg` | `#121110` | Window | — |
-| `--surface` | `#1A1917` | Sidebar, table head band | — |
-| `--sunken` | `#232220` | Inputs, tracks | ash 4.4 (controls only) |
-| `--paper` | `#1C1B18` | Preview sheet, menus, quotation blocks | ink 14.4 |
-| `--ink` | `#EEEAE1` | Primary text | 15.7 on bg |
-| `--ink-2` | `#B7B1A5` | Secondary | 8.8 |
-| `--ash` | `#8C8679` | Tertiary | 5.2 |
-| `--rule` | `#2F2D29` | Hairlines | 1.4 |
-| `--rule-strong` | `#706A60` | Strong rules, control outlines | 3.6 on bg, ≥ 3.0 on paper. Amended from #4A463F (2.0) |
-| `--signal` | `#E07246` | Terracotta, lifted for dark | 6.0 |
-| `--signal-ink` | `#121110` | Text on signal | 6.0 |
-| `--signal-wash` | `#3A2219` | Selected backgrounds | — |
-| `--mineral` | `#8FB2A9` | Data marks | 8.2 |
-| `--mineral-wash` | `#1F2A27` | Mineral fills | — |
-| `--success` | `#7FBA76` | — | 8.3 |
-| `--warning` | `#DCA545` | — | 8.5 |
-| `--error` | `#E8765F` | — | 6.5 |
-| `--marker` | `#4A3E1C` | Highlight background | ink on marker 8.8 |
-
-Ratios are against `--bg` unless noted. All text/background pairs used for body text pass **4.5:1** in both themes; pairs marked "controls only" pass the 3:1 non-text and large-text
-threshold and must not carry body text.
+| `--bg` | `#232426` | Canvas | — |
+| `--surface` | `#1B1C1E` | Sidebar, preview panel | — |
+| `--paper` | `#2A2C2E` | Elevated: menus, quotations, active segment | — |
+| `--sunken` | `#2F3134` | Hover, control tracks | — |
+| `--input` | `#1E1F21` | Inputs | — |
+| `--ink` | `#ECEEED` | Primary text | 13.3 on canvas, 12.0 elevated |
+| `--ink-2` | `#9CA0A4` | Secondary text | 5.9 on canvas, 5.3 elevated |
+| `--ash` | `#8E9398` | Muted text, metadata | 5.0 on canvas, 4.5 elevated |
+| `--rule` | `#3A3C40` | Understated hairline | — |
+| `--rule-strong` | `#75797E` | Interactive boundaries | 3.5 on canvas |
+| `--signal` | `#D97757` | Coral as text, focus ring, selection edge | 5.0 on canvas, 5.5 sidebar |
+| `--signal-fill` | `#D97757` | Solid coral: the one primary action | — |
+| `--signal-hover` | `#E08668` | Primary action, hover | — |
+| `--signal-ink` | `#232426` | Text on coral | 5.0 on coral |
+| `--signal-wash` | `#3D2D27` | Selected row / nav background | — |
+| `--mineral` | `#9AA8B2` | Data marks (neutral slate) | 6.4 on canvas, 5.8 elevated |
+| `--mineral-wash` | `#2E3438` | Data-mark fills, chips | — |
+| `--success` | `#4ADE80` | Indexed, verified | 8.9 on canvas, 8.0 elevated |
+| `--warning` | `#FACC15` | Partial coverage, removed claims | 10.1 on canvas, 9.2 elevated |
+| `--error` | `#F87171` | Failed | 5.6 on canvas, 5.1 elevated |
+| `--marker` | `#4A4024` | Search-term highlight | ink 8.8 |
 
 ### 3.3 Semantic states (both themes, built from the base tokens)
 

@@ -14,9 +14,9 @@ Each stage is one or more small commits; visual and functional changes go in sep
 **Files:** `src/styles/tokens.css` (rewritten), `src/styles/base.css`, `index.html`, `src/lib/theme.ts` (new, small), `SettingsView.tsx`.
 
 - `tokens.css` defines the semantic tokens from `tokens.json`:
-  - `:root` and `:root[data-theme="archive"]` → Archive values;
-  - `:root[data-theme="obsidian"]` → Obsidian;
-  - `@media (prefers-color-scheme: dark) { :root:not([data-theme]) { … Obsidian … } }` for "System".
+  - `:root` and `:root[data-theme="light"]` → Graphite Light;
+  - `:root[data-theme="dark"]` → Graphite;
+  - `@media (prefers-color-scheme: dark) { :root:not([data-theme]) { … Graphite … } }` for "System".
 - **Aliases for migration.** The old names (`--color-bg-0…4`, `--color-line-1…3`, `--color-text-1…4`, `--color-signal*`, `--color-amber/red/green`,
   `--text-*`, `--radius-*`) are redefined as `var()` references to the new tokens in a clearly marked block, so every existing component
   renders correctly in both themes on day one. Each later stage replaces old names in the files it touches; the alias block is deleted
