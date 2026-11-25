@@ -1,0 +1,275 @@
+[
+  {
+    "file": "01-search-landing--dark--1920x1080.png",
+    "state": "01-search-landing",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Search home with recent searches and indexed folder"
+  },
+  {
+    "file": "02-search-suggestions--dark--1920x1080.png",
+    "state": "02-search-suggestions",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Search field focused: suggestions dropdown (recent + prompts)"
+  },
+  {
+    "file": "03-results-answer-loading--dark--1920x1080.png",
+    "state": "03-results-answer-loading",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Results with quoted answer; generated answer loading/writing"
+  },
+  {
+    "file": "04-generated-answer--dark--1920x1080.png",
+    "state": "04-generated-answer",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Generated (local LLM) answer: comparison table, stated claims, citations; preview open"
+  },
+  {
+    "file": "05-quoted-extract-and-results--dark--1920x1080.png",
+    "state": "05-quoted-extract-and-results",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Scrolled: quoted extract, concepts, sources, result rows"
+  },
+  {
+    "file": "06-citation-preview--dark--1920x1080.png",
+    "state": "06-citation-preview",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "After clicking a citation: source selected, preview panel at cited location"
+  },
+  {
+    "file": "07-preview-details--dark--1920x1080.png",
+    "state": "07-preview-details",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Preview panel scrolled: original-unavailable block and details table"
+  },
+  {
+    "file": "08-search-insufficient--dark--1920x1080.png",
+    "state": "08-search-insufficient",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Question the files do not cover: honest abstention"
+  },
+  {
+    "file": "09-library-all--dark--1920x1080.png",
+    "state": "09-library-all",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Library: All files (list view not built yet)"
+  },
+  {
+    "file": "10-settings-top--dark--1920x1080.png",
+    "state": "10-settings-top",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Settings: folders, embedding model"
+  },
+  {
+    "file": "11-settings-model-manager--dark--1920x1080.png",
+    "state": "11-settings-model-manager",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Settings: language model manager with hardware fit"
+  },
+  {
+    "file": "12-dev-fixtures--dark--1920x1080.png",
+    "state": "12-dev-fixtures",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Dev-only fixtures: result rows, preview, index states, toasts (sample data)"
+  },
+  {
+    "file": "13-sidebar-collapsed--dark--1920x1080.png",
+    "state": "13-sidebar-collapsed",
+    "viewport": "1920x1080",
+    "theme": "dark",
+    "note": "Sidebar collapsed (Ctrl B)"
+  },
+  {
+    "file": "01-search-landing--dark--1440x900.png",
+    "state": "01-search-landing",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Search home with recent searches and indexed folder"
+  },
+  {
+    "file": "02-search-suggestions--dark--1440x900.png",
+    "state": "02-search-suggestions",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Search field focused: suggestions dropdown (recent + prompts)"
+  },
+  {
+    "file": "03-results-answer-loading--dark--1440x900.png",
+    "state": "03-results-answer-loading",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Results with quoted answer; generated answer loading/writing"
+  },
+  {
+    "file": "04-generated-answer--dark--1440x900.png",
+    "state": "04-generated-answer",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Generated (local LLM) answer: comparison table, stated claims, citations; preview open"
+  },
+  {
+    "file": "05-quoted-extract-and-results--dark--1440x900.png",
+    "state": "05-quoted-extract-and-results",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Scrolled: quoted extract, concepts, sources, result rows"
+  },
+  {
+    "file": "06-citation-preview--dark--1440x900.png",
+    "state": "06-citation-preview",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "After clicking a citation: source selected, preview panel at cited location"
+  },
+  {
+    "file": "07-preview-details--dark--1440x900.png",
+    "state": "07-preview-details",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Preview panel scrolled: original-unavailable block and details table"
+  },
+  {
+    "file": "08-search-insufficient--dark--1440x900.png",
+    "state": "08-search-insufficient",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Question the files do not cover: honest abstention"
+  },
+  {
+    "file": "09-library-all--dark--1440x900.png",
+    "state": "09-library-all",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Library: All files (list view not built yet)"
+  },
+  {
+    "file": "10-settings-top--dark--1440x900.png",
+    "state": "10-settings-top",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Settings: folders, embedding model"
+  },
+  {
+    "file": "11-settings-model-manager--dark--1440x900.png",
+    "state": "11-settings-model-manager",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Settings: language model manager with hardware fit"
+  },
+  {
+    "file": "12-dev-fixtures--dark--1440x900.png",
+    "state": "12-dev-fixtures",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Dev-only fixtures: result rows, preview, index states, toasts (sample data)"
+  },
+  {
+    "file": "13-sidebar-collapsed--dark--1440x900.png",
+    "state": "13-sidebar-collapsed",
+    "viewport": "1440x900",
+    "theme": "dark",
+    "note": "Sidebar collapsed (Ctrl B)"
+  },
+  {
+    "file": "01-search-landing--dark--1280x800.png",
+    "state": "01-search-landing",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Search home with recent searches and indexed folder"
+  },
+  {
+    "file": "02-search-suggestions--dark--1280x800.png",
+    "state": "02-search-suggestions",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Search field focused: suggestions dropdown (recent + prompts)"
+  },
+  {
+    "file": "03-results-answer-loading--dark--1280x800.png",
+    "state": "03-results-answer-loading",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Results with quoted answer; generated answer loading/writing"
+  },
+  {
+    "file": "04-generated-answer--dark--1280x800.png",
+    "state": "04-generated-answer",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Generated (local LLM) answer: comparison table, stated claims, citations; preview open"
+  },
+  {
+    "file": "05-quoted-extract-and-results--dark--1280x800.png",
+    "state": "05-quoted-extract-and-results",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Scrolled: quoted extract, concepts, sources, result rows"
+  },
+  {
+    "file": "06-citation-preview--dark--1280x800.png",
+    "state": "06-citation-preview",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "After clicking a citation: source selected, preview panel at cited location"
+  },
+  {
+    "file": "07-preview-details--dark--1280x800.png",
+    "state": "07-preview-details",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Preview panel scrolled: original-unavailable block and details table"
+  },
+  {
+    "file": "08-search-insufficient--dark--1280x800.png",
+    "state": "08-search-insufficient",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Question the files do not cover: honest abstention"
+  },
+  {
+    "file": "09-library-all--dark--1280x800.png",
+    "state": "09-library-all",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Library: All files (list view not built yet)"
+  },
+  {
+    "file": "10-settings-top--dark--1280x800.png",
+    "state": "10-settings-top",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Settings: folders, embedding model"
+  },
+  {
+    "file": "11-settings-model-manager--dark--1280x800.png",
+    "state": "11-settings-model-manager",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Settings: language model manager with hardware fit"
+  },
+  {
+    "file": "12-dev-fixtures--dark--1280x800.png",
+    "state": "12-dev-fixtures",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Dev-only fixtures: result rows, preview, index states, toasts (sample data)"
+  },
+  {
+    "file": "13-sidebar-collapsed--dark--1280x800.png",
+    "state": "13-sidebar-collapsed",
+    "viewport": "1280x800",
+    "theme": "dark",
+    "note": "Sidebar collapsed (Ctrl B)"
+  }
+]
