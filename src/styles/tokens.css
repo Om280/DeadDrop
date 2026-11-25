@@ -1,57 +1,111 @@
 /*
- * DeadDrop design tokens — the single source of truth.
- * The Figma file "DeadDrop — Product Design" mirrors these names
- * (color/bg/0 ↔ --color-bg-0, etc.). Change both together.
+ * DeadDrop design tokens: Editorial Computing.
+ * Source of truth for values: design-audit/tokens.json (W3C draft format, Figma-variable ready) and
+ * design-audit/03-art-direction.md. Change them together. contrast.test.ts checks the shipped pairs.
+ *
+ * Themes: Archive (warm paper, default) and Obsidian (warm black). The theme is chosen before first
+ * paint by public/theme-init.js: data-theme="archive" | "obsidian", or no attribute for System.
  */
+
+/* ---------- Archive (light, default) ---------- */
+:root,
+:root[data-theme='archive'] {
+  color-scheme: light;
+  --bg: #f3efe6;
+  --surface: #eae4d8;
+  --sunken: #e0d9ca; /* controls and tracks only: not for body text */
+  --paper: #fbf8f2;
+  --ink: #17150f;
+  --ink-2: #4a453b;
+  --ash: #655f53;
+  --rule: #d3cbba;
+  --rule-strong: #857d6a; /* 3.6:1 on bg: control boundaries (WCAG 1.4.11) */
+  --signal: #b3401c;
+  --signal-ink: #fbf8f2;
+  --signal-wash: #f2dcd0;
+  --mineral: #46645e;
+  --mineral-wash: #dce3de;
+  --success: #3b6b35;
+  --warning: #7a520a;
+  --error: #a1281b;
+  --marker: #f1dfae;
+  --shadow-float: 0 1px 0 var(--rule), 0 12px 32px -12px rgb(23 21 15 / 0.18);
+  --scrim: rgb(23 21 15 / 0.18);
+}
+
+/* ---------- Obsidian (dark) ---------- */
+:root[data-theme='obsidian'] {
+  color-scheme: dark;
+  --bg: #121110;
+  --surface: #1a1917;
+  --sunken: #232220;
+  --paper: #1c1b18;
+  --ink: #eeeae1;
+  --ink-2: #b7b1a5;
+  --ash: #8c8679;
+  --rule: #2f2d29;
+  --rule-strong: #706a60;
+  --signal: #e07246;
+  --signal-ink: #121110;
+  --signal-wash: #3a2219;
+  --mineral: #8fb2a9;
+  --mineral-wash: #1f2a27;
+  --success: #7fba76;
+  --warning: #dca545;
+  --error: #e8765f;
+  --marker: #4a3e1c;
+  --shadow-float: 0 1px 0 var(--rule), 0 12px 32px -12px rgb(0 0 0 / 0.5);
+  --scrim: rgb(0 0 0 / 0.35);
+}
+
+/* System theme: no data-theme attribute, follow the OS. Same values as Obsidian above. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #121110;
+    --surface: #1a1917;
+    --sunken: #232220;
+    --paper: #1c1b18;
+    --ink: #eeeae1;
+    --ink-2: #b7b1a5;
+    --ash: #8c8679;
+    --rule: #2f2d29;
+    --rule-strong: #706a60;
+    --signal: #e07246;
+    --signal-ink: #121110;
+    --signal-wash: #3a2219;
+    --mineral: #8fb2a9;
+    --mineral-wash: #1f2a27;
+    --success: #7fba76;
+    --warning: #dca545;
+    --error: #e8765f;
+    --marker: #4a3e1c;
+    --shadow-float: 0 1px 0 var(--rule), 0 12px 32px -12px rgb(0 0 0 / 0.5);
+    --scrim: rgb(0 0 0 / 0.35);
+  }
+}
+
 :root {
-  /* Surfaces: graphite, stepped in small even increments so separation comes from tone, not borders. */
-  --color-bg-0: #0a0b0d; /* workspace */
-  --color-bg-1: #0f1113; /* sidebar, chrome */
-  --color-bg-2: #15181b; /* fields, panels */
-  --color-bg-3: #1c2024; /* hover */
-  --color-bg-4: #23282d; /* selected */
+  /* ---------- Type ---------- */
+  --font-serif: 'Instrument Serif', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-sans: 'Geist Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Cascadia Mono', Consolas, ui-monospace, monospace;
 
-  --color-line-1: #1b1f23; /* hairline dividers */
-  --color-line-2: #2a3036; /* control borders */
-  --color-line-3: #3a424a; /* strong borders, focus-adjacent */
+  /* Eight sizes plus one fluid display. No other sizes, no half pixels. Serif has one weight (400). */
+  --t-display: 400 clamp(40px, 2.6vw + 10px, 60px) / 1.02 var(--font-serif);
+  --t-title: 400 28px/1.12 var(--font-serif);
+  --t-heading: 400 21px/1.24 var(--font-serif);
+  --t-quote: italic 400 17px/1.55 var(--font-serif);
+  --t-reading: 400 16px/1.6 var(--font-sans);
+  --t-body: 400 14px/1.5 var(--font-sans);
+  --t-body-strong: 500 14px/1.5 var(--font-sans);
+  --t-small: 400 13px/1.45 var(--font-sans);
+  --t-caption: 500 12px/1.4 var(--font-sans); /* with font-variant-caps: all-small-caps (see .caption) */
+  --t-micro: 400 11px/1.3 var(--font-mono);
+  --tracking-display: -0.01em;
+  --tracking-caption: 0.04em;
 
-  --color-text-1: #e9ecef; /* primary */
-  --color-text-2: #a4abb3; /* secondary */
-  --color-text-3: #6e7680; /* tertiary, metadata */
-  --color-text-4: #4b525a; /* labels, disabled */
-
-  /* Signal: the one accent. Used for focus, matches and the brand marker, never decoration. */
-  --color-signal: #46d5dc;
-  --color-signal-dim: rgb(70 213 220 / 0.14);
-  --color-signal-line: rgb(70 213 220 / 0.42);
-  --color-signal-ink: #06181a;
-
-  --color-amber: #e0b04c; /* indexing, warnings */
-  --color-red: #ee6f5b; /* errors */
-  --color-green: #5dc28e; /* complete */
-
-  /* File families: muted, only on the file glyph tag. */
-  --color-file-doc: #b9c0c8;
-  --color-file-pdf: #e98a6e;
-  --color-file-image: #7fb3e6;
-  --color-file-code: #8ccf9f;
-  --color-file-data: #d6bf6a;
-
-  /* Type */
-  --font-sans: 'Geist Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', 'Cascadia Mono', Consolas, monospace;
-
-  --text-display: 600 28px/34px var(--font-sans);
-  --text-title: 560 15px/20px var(--font-sans);
-  --text-body: 400 13.5px/20px var(--font-sans);
-  --text-strong: 520 13.5px/20px var(--font-sans);
-  --text-small: 400 12.5px/18px var(--font-sans);
-  --text-mono: 400 12px/16px var(--font-mono);
-  --text-label: 500 10.5px/14px var(--font-mono); /* uppercase, tracked */
-  --tracking-display: -0.022em;
-  --tracking-label: 0.08em;
-
-  /* Space: 4px grid */
+  /* ---------- Space: --space-N = N × 4px ---------- */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -60,27 +114,81 @@
   --space-6: 24px;
   --space-8: 32px;
   --space-10: 40px;
+  --space-12: 48px;
   --space-14: 56px;
+  --space-16: 64px;
+  --space-24: 96px;
 
-  /* Radius: tight; this is an instrument, not a toy. */
-  --radius-1: 3px; /* tags, kbd */
-  --radius-2: 6px; /* controls, rows */
-  --radius-3: 10px; /* panels, dialogs */
+  /* ---------- Shape: square panels, barely-rounded controls, pills for chips only ---------- */
+  --r-0: 0;
+  --r-1: 2px;
+  --r-pill: 999px;
 
-  /* Elevation: only overlays float. */
-  --shadow-overlay: 0 0 0 1px var(--color-line-2), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  /* ---------- Layout ---------- */
+  --sidebar-w: 232px;
+  --sidebar-rail: 56px;
+  --preview-w: 400px; /* user-resizable between the two limits below */
+  --preview-min: 320px;
+  --preview-max: 560px;
+  --content-max: 1240px;
+  --measure: 68ch;
+  --gutter: 24px;
+  --margin: 32px;
 
-  /* Layout */
-  --sidebar-w: 224px;
-  --preview-w: 420px;
-  --topbar-h: 44px;
-
-  /* Motion (ease-out from Emil Kowalski's set; UI never uses ease-in) */
+  /* ---------- Motion: ease-out for enter and exit; only opacity and transform animate ---------- */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --dur-1: 120ms;
   --dur-2: 180ms;
   --dur-3: 240ms;
+
+  /*
+   * ---------- Migration aliases (remove in the cleanup stage, AC-T5) ----------
+   * Screens not yet redesigned still use the 0.1 names. They resolve to the new tokens so every
+   * screen renders correctly in both themes. Do not use these names in new code.
+   */
+  --color-bg-0: var(--bg);
+  --color-bg-1: var(--surface);
+  --color-bg-2: var(--paper);
+  --color-bg-3: var(--sunken);
+  --color-bg-4: var(--signal-wash);
+  --color-line-1: var(--rule);
+  --color-line-2: var(--rule-strong);
+  --color-line-3: var(--ash);
+  --color-text-1: var(--ink);
+  --color-text-2: var(--ink-2);
+  --color-text-3: var(--ash);
+  --color-text-4: var(--ash);
+  --color-signal: var(--signal);
+  --color-signal-dim: var(--signal-wash);
+  --color-signal-line: var(--signal);
+  --color-signal-ink: var(--signal-ink);
+  --color-amber: var(--warning);
+  --color-red: var(--error);
+  --color-green: var(--success);
+  --color-file-doc: var(--ink-2);
+  --color-file-pdf: var(--ink-2);
+  --color-file-image: var(--ink-2);
+  --color-file-code: var(--ink-2);
+  --color-file-data: var(--ink-2);
+  --text-display: var(--t-title);
+  --text-title: 500 16px/1.4 var(--font-sans);
+  --text-body: var(--t-body);
+  --text-strong: var(--t-body-strong);
+  --text-small: var(--t-small);
+  --text-mono: 400 12px/1.35 var(--font-mono);
+  --text-label: var(--t-caption);
+  --tracking-label: var(--tracking-caption);
+  --radius-1: var(--r-1);
+  --radius-2: var(--r-1);
+  --radius-3: var(--r-0);
+  --shadow-overlay: var(--shadow-float);
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --margin: 40px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -12,11 +12,10 @@ body,
 }
 
 body {
-  background: var(--color-bg-0);
-  color: var(--color-text-1);
-  font: var(--text-body);
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--t-body);
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
   overflow: hidden; /* desktop app: panes scroll, the window never does */
   user-select: none;
 }
@@ -28,7 +27,9 @@ textarea,
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -41,8 +42,9 @@ button {
   text-align: inherit;
 }
 
-button:disabled {
-  cursor: default;
+button:disabled,
+[aria-disabled='true'] {
+  cursor: not-allowed;
 }
 
 h1,
@@ -60,12 +62,13 @@ ol {
 }
 
 ::selection {
-  background: var(--color-signal-dim);
-  color: var(--color-text-1);
+  background: var(--marker);
+  color: var(--ink);
 }
 
+/* One focus treatment everywhere: 2px Signal, 2px offset, keyboard only. Never removed. */
 :focus-visible {
-  outline: 2px solid var(--color-signal-line);
+  outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
 
@@ -74,27 +77,66 @@ ol {
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-line-2);
+  background: var(--rule-strong);
   border: 3px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--r-pill);
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-line-3);
+  background-color: var(--ash);
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 
+/* ---------- Type helpers (the tokens are the rules; these are for markup that needs a class) ---------- */
+.t-display,
+.t-title,
+.t-heading,
+.t-quote {
+  font-synthesis: none; /* Instrument Serif has one weight: never fake bold */
+  text-rendering: optimizeLegibility;
+}
+.t-display {
+  font: var(--t-display);
+  letter-spacing: var(--tracking-display);
+}
+.t-title {
+  font: var(--t-title);
+}
+.t-heading {
+  font: var(--t-heading);
+}
+.t-quote {
+  font: var(--t-quote);
+}
+.t-reading {
+  font: var(--t-reading);
+}
+.t-small {
+  font: var(--t-small);
+}
+.caption,
+.label {
+  font: var(--t-caption);
+  font-variant-caps: all-small-caps;
+  letter-spacing: var(--tracking-caption);
+  color: var(--ash);
+}
 .mono {
   font: var(--text-mono);
+  font-variant-numeric: tabular-nums;
+}
+.t-micro {
+  font: var(--t-micro);
+  font-variant-numeric: tabular-nums;
+}
+table {
+  font-variant-numeric: tabular-nums;
 }
 
-.label {
-  font: var(--text-label);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--color-text-4);
+.measure {
+  max-width: var(--measure);
 }
 
 .sr-only {
@@ -104,6 +146,13 @@ ol {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Windows High Contrast: rules and focus follow the system palette. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

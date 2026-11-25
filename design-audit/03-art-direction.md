@@ -48,7 +48,7 @@ Naming is semantic. During migration the old names (`--color-bg-0` …) are alia
 | `--ink-2` | `#4A453B` | Secondary text | 8.3 on bg |
 | `--ash` | `#655F53` | Tertiary text, metadata, captions | 5.5 on bg (AA body) |
 | `--rule` | `#D3CBBA` | Hairline dividers (decorative, not a control boundary) | 1.4 on bg |
-| `--rule-strong` | `#A79E8B` | Table head rule, control outlines (with ink focus) | — |
+| `--rule-strong` | `#857D6A` | Table head rule, control outlines | 3.6 on bg (≥ 3:1 for control boundaries). Amended in implementation from #A79E8B (2.3) |
 | `--signal` | `#B3401C` | Terracotta: current selection, one primary action, focus ring | 5.0 on bg; 4.1 on sunken (UI only) |
 | `--signal-ink` | `#FBF8F2` | Text on signal fill | 5.4 |
 | `--signal-wash` | `#F2DCD0` | Selected nav item / active citation background | — |
@@ -71,7 +71,7 @@ Naming is semantic. During migration the old names (`--color-bg-0` …) are alia
 | `--ink-2` | `#B7B1A5` | Secondary | 8.8 |
 | `--ash` | `#8C8679` | Tertiary | 5.2 |
 | `--rule` | `#2F2D29` | Hairlines | 1.4 |
-| `--rule-strong` | `#4A463F` | Strong rules, control outlines | — |
+| `--rule-strong` | `#706A60` | Strong rules, control outlines | 3.6 on bg, ≥ 3.0 on paper. Amended from #4A463F (2.0) |
 | `--signal` | `#E07246` | Terracotta, lifted for dark | 6.0 |
 | `--signal-ink` | `#121110` | Text on signal | 6.0 |
 | `--signal-wash` | `#3A2219` | Selected backgrounds | — |
