@@ -136,6 +136,13 @@ for (const [w, h] of sizes) {
   await sleep(500)
   await shot('13-sidebar-collapsed', w, h, 'Sidebar collapsed (Ctrl B)')
   await js(`dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })), true`)
+  await sleep(400)
+  await js(`document.activeElement && document.activeElement.blur(), dispatchEvent(new KeyboardEvent('keydown', { key: '?' })), true`)
+  await shot('14-shortcuts', w, h, 'Keyboard shortcuts overlay (?)')
+  await js(`document.querySelector('dialog[open]')?.close(), true`)
+  await go('#/settings')
+  for (let i = 0; i < 4; i++) for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+  await shot('15-keyboard-focus', w, h, 'Keyboard focus after Tab x4 on Settings: the focus ring')
 }
 writeFileSync(new URL(`index-${mode}${theme ? `-${theme}` : ''}.json`, OUT), JSON.stringify(index, null, 2))
 ws.close()
