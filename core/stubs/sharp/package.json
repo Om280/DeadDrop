@@ -1,0 +1,7 @@
+{
+  "name": "sharp",
+  "version": "0.0.0-deaddrop-stub",
+  "description": "Stand-in for sharp with no native code. transformers.js needs a truthy sharp export at load time but calls it only for image inputs; DeadDrop runs a text model, so the native libvips (LGPL-3.0) binaries are not shipped.",
+  "main": "index.js",
+  "license": "MIT"
+}

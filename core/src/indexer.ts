@@ -1,0 +1,236 @@
+import { stat } from 'node:fs/promises'
+import { basename, resolve, sep } from 'node:path'
+import { chunkSections } from './chunk.ts'
+import { purgeDeleted, toBlob, tx, type Db } from './db.ts'
+import type { ExtractPool } from './pool.ts'
+import { extract, SkipFile } from './extract.ts'
+import { fileType, globToRegExp, hashFile, MAX_FILE_BYTES, walk, type FoundFile, type ScanIssue } from './files.ts'
+import type { Embedder } from './types.ts'
+
+export interface FolderRow {
+  id: number
+  path: string
+  addedAt: number
+  lastScanAt: number | null
+  files: number
+}
+
+export function listFolders(db: Db): FolderRow[] {
+  return db
+    .prepare(
+      `select f.id, f.path, f.added_at addedAt, f.last_scan_at lastScanAt,
+        (select count(*) from documents d where d.folder_id = f.id) files
+       from folders f order by f.path`,
+    )
+    .all() as unknown as FolderRow[]
+}
+
+const norm = (p: string) => resolve(p).replace(/[\\/]+$/, '').toLowerCase()
+
+/** Validates and adds a folder. Rejects files, missing paths, and folders already covered. */
+export async function addFolder(db: Db, raw: string): Promise<FolderRow> {
+  if (typeof raw !== 'string' || !raw.trim()) throw new Error('No folder given')
+  const path = resolve(raw.trim())
+  const s = await stat(path).catch(() => null)
+  if (!s) throw new Error(`Folder not found: ${path}`)
+  if (!s.isDirectory()) throw new Error(`Not a folder: ${path}`)
+  const p = norm(path)
+  for (const f of listFolders(db)) {
+    const q = norm(f.path)
+    if (p === q || p.startsWith(q + sep.toLowerCase()) || p.startsWith(q + '/')) throw new Error(`Already included in ${f.path}`)
+  }
+  tx(db, () => {
+    // A new parent folder absorbs folders inside it.
+    for (const f of listFolders(db)) if (norm(f.path).startsWith(p + sep.toLowerCase())) db.prepare('delete from folders where id = ?').run(f.id)
+    db.prepare('insert into folders(path, added_at) values (?, ?)').run(path, Date.now())
+  })
+  return listFolders(db).find((f) => f.path === path)!
+}
+
+export function removeFolder(db: Db, path: string): void {
+  // Cascades to documents and chunks; FTS triggers clean the text indexes; then purge leftovers.
+  db.prepare('delete from folders where path = ?').run(path)
+  purgeDeleted(db)
+}
+
+export interface Progress {
+  running: boolean
+  phase: 'scan' | 'extract' | 'embed' | 'idle'
+  done: number
+  total: number
+  current: string
+  issues: ScanIssue[]
+  lastError?: string
+}
+
+interface DocRow {
+  id: number
+  path: string
+  size: number
+  modified_at: number
+  hash: string | null
+  status: string
+}
+
+/**
+ * Brings the index in line with the disk for every folder: new files are indexed, changed files
+ * re-indexed, unchanged files skipped, deleted files removed, and moved files (same hash) re-pointed
+ * without re-extracting. Each document commits in its own transaction, so an interrupted run
+ * resumes cleanly on the next start.
+ */
+export async function indexAll(db: Db, opts: { signal?: AbortSignal; onProgress?: (p: Progress) => void; embedder?: Embedder | null; pool?: ExtractPool | null } = {}): Promise<Progress> {
+  const p: Progress = { running: true, phase: 'scan', done: 0, total: 0, current: '', issues: [] }
+  const emit = () => opts.onProgress?.({ ...p })
+  const folders = listFolders(db)
+  const exclusionsFor = (id: number) =>
+    (db.prepare('select pattern from exclusions where folder_id is null or folder_id = ?').all(id) as { pattern: string }[]).map((r) => globToRegExp(r.pattern))
+
+  // 1. Scan every folder and plan the work.
+  const work: { folderId: number; file: FoundFile; existing?: DocRow }[] = []
+  const deleted: DocRow[] = []
+  for (const f of folders) {
+    p.current = f.path
+    emit()
+    const found = new Map<string, FoundFile>()
+    for await (const file of walk(f.path, exclusionsFor(f.id), p.issues)) {
+      found.set(file.path.toLowerCase(), file)
+      if (opts.signal?.aborted) return finish(p, emit)
+    }
+    const existing = db.prepare('select id, path, size, modified_at, hash, status from documents where folder_id = ?').all(f.id) as unknown as DocRow[]
+    const byPath = new Map(existing.map((d) => [d.path.toLowerCase(), d]))
+    for (const [key, file] of found) {
+      const d = byPath.get(key)
+      if (!d) work.push({ folderId: f.id, file })
+      else if (d.size !== file.size || d.modified_at !== file.modifiedAt || d.status === 'pending') work.push({ folderId: f.id, file, existing: d })
+    }
+    for (const [key, d] of byPath) if (!found.has(key)) deleted.push(d)
+  }
+
+  // 2. Process new and changed files.
+  p.phase = 'extract'
+  p.total = work.length
+  const insertChunk = db.prepare('insert into chunks(document_id, ordinal, content, page, heading, source) values (?, ?, ?, ?, ?, ?)')
+  const processOne = async (w: (typeof work)[number]) => {
+    const { file, existing, folderId } = w
+    p.current = file.path
+    emit()
+    const t = fileType(file.path)!
+    let hash: string
+    try {
+      hash = await hashFile(file.path)
+    } catch (e) {
+      p.issues.push({ path: file.path, error: (e as NodeJS.ErrnoException).code ?? String(e) })
+      p.done++
+      return
+    }
+    // Same content as before: only the timestamp moved.
+    if (existing?.hash === hash && existing.status !== 'pending') {
+      db.prepare('update documents set modified_at = ?, size = ? where id = ?').run(file.modifiedAt, file.size, existing.id)
+      p.done++
+      return
+    }
+    // A file that disappeared elsewhere with the same hash was moved or renamed: re-point it.
+    const movedIdx = existing ? -1 : deleted.findIndex((d) => d.hash === hash)
+    if (movedIdx >= 0) {
+      const d = deleted.splice(movedIdx, 1)[0]
+      db.prepare('update documents set path = ?, name = ?, folder_id = ?, modified_at = ? where id = ?').run(file.path, file.name, folderId, file.modifiedAt, d.id)
+      p.done++
+      return
+    }
+
+    let status = 'indexed'
+    let error: string | null = null
+    let chunks: ReturnType<typeof chunkSections> = []
+    let pageCount: number | null = null
+    let meta: string | null = null
+    if (file.size > MAX_FILE_BYTES) {
+      status = 'skipped'
+      error = 'Larger than 200 MB'
+    } else {
+      try {
+        const r = opts.pool ? await opts.pool.run({ path: file.path, ext: t.ext, family: t.family }) : await extract(file.path, t.ext, t.family)
+        chunks = chunkSections(r.sections)
+        pageCount = r.pageCount ?? null
+        meta = r.meta ? JSON.stringify(r.meta) : null
+        if (!chunks.length) {
+          status = 'skipped'
+          error = 'No text found'
+        }
+      } catch (e) {
+        status = e instanceof SkipFile ? 'skipped' : 'error'
+        error = (e as Error).message ?? String(e)
+      }
+    }
+    tx(db, () => {
+      let id = existing?.id
+      if (id) {
+        db.prepare('delete from chunks where document_id = ?').run(id)
+        db.prepare(
+          `update documents set size=?, modified_at=?, created_at=?, indexed_at=?, hash=?, status=?, error=?, chunk_count=?, page_count=?, meta_json=? where id=?`,
+        ).run(file.size, file.modifiedAt, file.createdAt, Date.now(), hash, status, error, chunks.length, pageCount, meta, id)
+      } else {
+        const r = db
+          .prepare(
+            `insert into documents(folder_id, path, name, ext, family, mime, size, created_at, modified_at, indexed_at, hash, status, error, chunk_count, page_count, meta_json)
+             values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          )
+          .run(folderId, file.path, basename(file.path), t.ext, t.family, t.mime, file.size, file.createdAt, file.modifiedAt, Date.now(), hash, status, error, chunks.length, pageCount, meta)
+        id = Number(r.lastInsertRowid)
+      }
+      for (const c of chunks) insertChunk.run(id, c.ordinal, c.content, c.page ?? null, c.heading ?? null, c.source)
+    })
+    p.done++
+  }
+
+  // Extract with bounded concurrency; database writes stay on this thread, one transaction per file.
+  const limit = opts.pool?.size ?? 1
+  const inflight = new Set<Promise<void>>()
+  for (const w of work) {
+    if (opts.signal?.aborted) break
+    if (inflight.size >= limit) await Promise.race(inflight)
+    const run: Promise<void> = processOne(w).finally(() => inflight.delete(run))
+    inflight.add(run)
+  }
+  await Promise.all(inflight)
+
+  // 3. Remove files that are gone (unless we stopped early and never finished the plan).
+  if (!opts.signal?.aborted) {
+    tx(db, () => {
+      for (const d of deleted) db.prepare('delete from documents where id = ?').run(d.id)
+      for (const f of folders) db.prepare('update folders set last_scan_at = ? where id = ?').run(Date.now(), f.id)
+    })
+    if (deleted.length) purgeDeleted(db)
+  }
+
+  // 4. Embed chunks that have no vector for the current model.
+  if (opts.embedder && !opts.signal?.aborted) await embedPending(db, opts.embedder, p, emit, opts.signal)
+  return finish(p, emit)
+}
+
+function finish(p: Progress, emit: () => void): Progress {
+  p.running = false
+  p.phase = 'idle'
+  p.current = ''
+  emit()
+  return p
+}
+
+export async function embedPending(db: Db, embedder: Embedder, p: Progress, emit: () => void, signal?: AbortSignal, batch = 32): Promise<void> {
+  // Vectors from another model are not comparable: clear them so they are rebuilt.
+  db.prepare('update chunks set vector = null, model_id = null where model_id is not null and model_id != ?').run(embedder.id)
+  p.phase = 'embed'
+  p.done = 0
+  p.total = (db.prepare('select count(*) n from chunks where vector is null').get() as { n: number }).n
+  const next = db.prepare('select c.id, c.content, c.heading, d.name from chunks c join documents d on d.id = c.document_id where c.vector is null limit ?')
+  const save = db.prepare('update chunks set vector = ?, model_id = ? where id = ?')
+  while (!signal?.aborted) {
+    const rows = next.all(batch) as { id: number; content: string; heading: string | null; name: string }[]
+    if (!rows.length) break
+    p.current = rows[0].name
+    emit()
+    // The file name and heading give each passage context it lacks on its own.
+    const vecs = await embedder.embed(rows.map((r) => `${r.name}${r.heading ? ` — ${r.heading}` : ''}\n${r.content}`), 'passage')
+    tx(db, () => rows.forEach((r, i) => save.run(toBlob(vecs[i]), embedder.id, r.id)))
+    p.done += rows.length
+  }
+}

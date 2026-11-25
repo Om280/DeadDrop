@@ -1,0 +1,100 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { getBackendInfo, onCoreHealth } from '../backend'
+import { toast } from '../components/toastStore'
+import type { BackendInfo } from '../backend/types'
+import { Toaster } from '../components/Toaster'
+import { refreshStatus, useIndexState, useStatusPolling } from '../features/library/folders'
+import { LIBRARY_COPY, LibraryView } from '../features/library/LibraryView'
+import { FOCUS_SEARCH_EVENT } from '../features/search/SearchField'
+import { SearchWorkspace } from '../features/search/SearchWorkspace'
+import { SettingsView } from '../features/settings/SettingsView'
+import { Sidebar } from '../layout/Sidebar'
+import { Topbar } from '../layout/Topbar'
+import { useRoute, type Route } from './routes'
+import './App.css'
+
+const Fixtures = import.meta.env.DEV ? lazy(() => import('../dev/Fixtures')) : null
+
+const NARROW = '(max-width: 1099px)'
+
+function titleOf(r: Route): string {
+  if (r.name === 'library') return `Library / ${LIBRARY_COPY[r.filter].title}`
+  if (r.name === 'settings') return 'Settings'
+  if (r.name === 'fixtures') return 'Design fixtures'
+  return 'Search'
+}
+
+export function App() {
+  const [route, navigate] = useRoute()
+  const [info, setInfo] = useState<BackendInfo | null>(null)
+  const [collapsed, setCollapsed] = useState(() => matchMedia(NARROW).matches)
+  useStatusPolling(info !== null && info.runtime !== 'browser')
+  const index = useIndexState()
+
+  // Tell the user when the desktop core crashes, restarts or gives up.
+  useEffect(
+    () =>
+      onCoreHealth((h, detail) => {
+        if (h === 'restarting') toast({ tone: 'warn', title: 'Search core restarting', body: detail })
+        if (h === 'failed' && detail !== 'stopped') toast({ tone: 'error', title: 'Search core stopped', body: detail })
+        if (h === 'ready') void refreshStatus()
+      }),
+    [],
+  )
+
+  useEffect(() => {
+    getBackendInfo().then(setInfo, (e) => {
+      console.error('backend_info failed', e)
+      setInfo({ runtime: 'browser', version: null, indexer: 'unavailable', search: 'unavailable' })
+    })
+  }, [])
+
+  // Collapse automatically when the window gets narrow; the user can still toggle.
+  useEffect(() => {
+    const mq = matchMedia(NARROW)
+    const on = () => setCollapsed(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey) return
+      const k = e.key.toLowerCase()
+      if (k === 'k') {
+        e.preventDefault()
+        navigate({ name: 'search' })
+        // After a route change the field mounts on the next frame.
+        requestAnimationFrame(() => dispatchEvent(new Event(FOCUS_SEARCH_EVENT)))
+      } else if (k === 'b') {
+        e.preventDefault()
+        setCollapsed((c) => !c)
+      } else if (k === ',') {
+        e.preventDefault()
+        navigate({ name: 'settings' })
+      }
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [navigate])
+
+  return (
+    <div className={`app ${collapsed ? 'is-collapsed' : ''}`}>
+      <Sidebar route={route} navigate={navigate} collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} index={index} />
+      <main className="main">
+        <Topbar title={titleOf(route)} info={info} />
+        <div className="view" key={route.name === 'library' ? 'library' : route.name}>
+          {route.name === 'search' && <SearchWorkspace info={info} />}
+          {route.name === 'library' && <LibraryView filter={route.filter} />}
+          {route.name === 'settings' && <SettingsView info={info} />}
+          {route.name === 'fixtures' && Fixtures && (
+            <Suspense fallback={null}>
+              <Fixtures />
+            </Suspense>
+          )}
+        </div>
+      </main>
+      <Toaster />
+    </div>
+  )
+}

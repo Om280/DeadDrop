@@ -1,0 +1,26 @@
+.app {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  height: 100%;
+  transition: grid-template-columns var(--dur-3) var(--ease-out);
+}
+.app.is-collapsed {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.view {
+  flex: 1;
+  min-height: 0;
+  animation: view-in var(--dur-2) var(--ease-out);
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+  }
+}

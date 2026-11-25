@@ -1,0 +1,185 @@
+# Builds and tests DeadDrop on a GitHub-hosted Windows runner, so no Rust or MSVC is needed on a
+# developer machine. windows-latest ships Visual Studio Build Tools (MSVC) and rustup; the Tauri
+# CLI fetches WiX and NSIS.
+#
+# Supply chain: every action is pinned to a full commit SHA (tag in the comment), the token is
+# read-only, nothing is published or released, and artifacts are retained for 14 days.
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MODEL_DIR: ${{ github.workspace }}/.model-cache
+  # Keep in sync with core/src/model.ts (BGE_SMALL.revision); used only as a cache key.
+  MODEL_REVISION: ea104dacec62c0de699686887e3f920caeb4f3e3
+
+jobs:
+  test:
+    name: Tests (frontend + core)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            core/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix core
+      - run: npm run typecheck
+      - run: npx oxlint src core/src
+      - run: npm test
+
+      - name: Model cache (pinned revision)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.MODEL_DIR }}
+          key: bge-small-${{ env.MODEL_REVISION }}
+      - name: Fetch and verify the pinned model (SHA-256)
+        run: node --disable-warning=ExperimentalWarning core/scripts/fetch-model.ts "${{ env.MODEL_DIR }}"
+      - name: Real-model retrieval test
+        run: npx vitest run core -t "real model"
+        env:
+          DEADDROP_MODEL_DIR: ${{ env.MODEL_DIR }}
+      - name: Sidecar smoke test (source tree, with model)
+        run: node --disable-warning=ExperimentalWarning core/scripts/smoke.ts "$((Get-Command node).Source)" core/src/main.ts "${{ env.MODEL_DIR }}"
+
+  build:
+    name: Tauri build (NSIS + MSI)
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            core/package-lock.json
+      - name: Rust (stable, MSVC)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-11-15
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+      - name: Core runtime dependencies only
+        run: npm ci --prefix core --omit=dev
+
+      # Cargo.lock bootstrap. Rust is not installed on the development machine, so the first CI run
+      # creates the lock file and publishes it as an artifact to be committed. Once committed, every
+      # build resolves crates with --locked and fails if Cargo.toml and Cargo.lock disagree.
+      - name: Cargo.lock (locked, or bootstrap)
+        id: lock
+        shell: pwsh
+        run: |
+          if (Test-Path src-tauri/Cargo.lock) {
+            "cargo_args=--locked" >> $env:GITHUB_OUTPUT
+          } else {
+            cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+            "cargo_args=" >> $env:GITHUB_OUTPUT
+            "bootstrap=true" >> $env:GITHUB_OUTPUT
+            Write-Output "::warning::src-tauri/Cargo.lock was missing and was generated for this run. Download the 'cargo-lock' artifact and commit it; later builds then run with --locked."
+          }
+      - name: Upload generated Cargo.lock
+        if: steps.lock.outputs.bootstrap == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cargo-lock
+          path: src-tauri/Cargo.lock
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Rust crate licences
+        shell: pwsh
+        run: |
+          cargo metadata --manifest-path src-tauri/Cargo.toml --format-version 1 ${{ steps.lock.outputs.cargo_args }} |
+            ConvertFrom-Json | Select-Object -ExpandProperty packages |
+            Sort-Object name, version | ForEach-Object { "$($_.name) $($_.version) $($_.license)" } |
+            Set-Content -Encoding utf8 rust-licenses.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-licenses
+          path: rust-licenses.txt
+          retention-days: 14
+
+      - name: Stage the core runtime (pruned) and measure it
+        run: node --disable-warning=ExperimentalWarning core/scripts/stage.ts src-tauri/core-bundle
+      - name: Third-party notices are up to date
+        shell: pwsh
+        run: |
+          node --disable-warning=ExperimentalWarning core/scripts/notices.ts src-tauri/core-bundle
+          git diff --exit-code -- THIRD_PARTY_NOTICES.md
+          if ($LASTEXITCODE) { throw 'THIRD_PARTY_NOTICES.md is stale: run core/scripts/notices.ts and commit it' }
+      - name: Stage the Node runtime as the sidecar binary, with its licence
+        shell: pwsh
+        run: |
+          $node = (Get-Command node).Source
+          New-Item -ItemType Directory -Force src-tauri/binaries | Out-Null
+          Copy-Item $node src-tauri/binaries/deaddrop-node-x86_64-pc-windows-msvc.exe
+          Copy-Item (Join-Path (Split-Path $node) LICENSE) src-tauri/core-bundle/NODE_LICENSE
+          src-tauri/binaries/deaddrop-node-x86_64-pc-windows-msvc.exe --version
+
+      - name: Model cache (pinned revision)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.MODEL_DIR }}
+          key: bge-small-${{ env.MODEL_REVISION }}
+      - name: Fetch and verify the pinned model (SHA-256)
+        run: node --disable-warning=ExperimentalWarning core/scripts/fetch-model.ts "${{ env.MODEL_DIR }}"
+      - name: Smoke test the staged bundle with the staged Node binary
+        run: node --disable-warning=ExperimentalWarning core/scripts/smoke.ts src-tauri/binaries/deaddrop-node-x86_64-pc-windows-msvc.exe src-tauri/core-bundle/src/main.ts "${{ env.MODEL_DIR }}"
+
+      - name: Build installers
+        run: npx tauri build --target x86_64-pc-windows-msvc -- ${{ steps.lock.outputs.cargo_args }}
+
+      - name: Measure installers
+        shell: pwsh
+        run: |
+          Get-ChildItem src-tauri/target/x86_64-pc-windows-msvc/release/bundle -Recurse -Include *.exe, *.msi |
+            ForEach-Object { "{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) } | Tee-Object -FilePath installer-sizes.txt
+          Get-Content src-tauri/core-bundle/stage-report.json | Add-Content installer-sizes.txt
+
+      - name: Install silently and smoke-test the installed app's core
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $installRoot = "$env:LOCALAPPDATA\DeadDrop"
+          $main = Get-ChildItem $installRoot -Recurse -Filter main.ts | Where-Object { $_.FullName -match 'core\\src\\main\.ts$' } | Select-Object -First 1
+          $node = Get-ChildItem $installRoot -Recurse -Filter 'deaddrop-node*.exe' | Select-Object -First 1
+          if (-not $main -or -not $node) { Get-ChildItem $installRoot -Recurse -Depth 2 | Select-Object FullName; throw 'Installed layout missing core or sidecar' }
+          "{0:N1} MB installed" -f ((Get-ChildItem $installRoot -Recurse -File | Measure-Object Length -Sum).Sum / 1MB) | Tee-Object -Append installer-sizes.txt
+          node --disable-warning=ExperimentalWarning core/scripts/smoke.ts $node.FullName $main.FullName "${{ env.MODEL_DIR }}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: DeadDrop-windows-installers
+          path: |
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+            installer-sizes.txt
+          retention-days: 14
+          if-no-files-found: error

@@ -1,0 +1,16 @@
+.lib {
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--space-10) var(--space-10) var(--space-14);
+}
+.lib-head h1 {
+  font: var(--text-display);
+  letter-spacing: var(--tracking-display);
+}
+.lib-head p {
+  margin-top: 6px;
+  color: var(--color-text-3);
+}
+.lib-body {
+  margin-top: var(--space-14);
+}

@@ -1,0 +1,7 @@
+# LF everywhere, so generated files (THIRD_PARTY_NOTICES.md) compare identically on Windows CI.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary
+*.onnx binary

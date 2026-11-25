@@ -1,0 +1,119 @@
+import { checkOpen } from './openPolicy'
+import { createSupervisor, type CoreHealth } from './supervisor'
+import type { BackendInfo, CoreStatus, SearchResponse } from './types'
+
+export { checkOpen } from './openPolicy'
+
+export type * from './types'
+
+/**
+ * Three runtimes, never blurred:
+ *  - tauri:      desktop app; the core runs as a Node sidecar over stdio.
+ *  - dev-bridge: `npm run dev` in a browser with `npm run core:dev` running; same core over local HTTP. Dev builds only.
+ *  - browser:    plain browser preview; no file access, no index, no search.
+ */
+export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
+type Send = (method: string, params?: Record<string, unknown>) => Promise<unknown>
+let connection: Promise<{ runtime: BackendInfo['runtime']; send: Send | null }> | null = null
+
+function connect() {
+  connection ??= (async () => {
+    if (isDesktop) return { runtime: 'tauri' as const, send: await sidecar() }
+    if (import.meta.env.DEV) {
+      const send = httpBridge()
+      try {
+        await send('status')
+        return { runtime: 'dev-bridge' as const, send }
+      } catch {
+        /* core:dev not running */
+      }
+    }
+    return { runtime: 'browser' as const, send: null }
+  })()
+  return connection
+}
+
+const healthListeners = new Set<(h: CoreHealth, detail?: string) => void>()
+/** Subscribe to sidecar health changes (restarting, failed, ready). */
+export function onCoreHealth(l: (h: CoreHealth, detail?: string) => void) {
+  healthListeners.add(l)
+  return () => {
+    healthListeners.delete(l)
+  }
+}
+let supervisor: ReturnType<typeof createSupervisor> | null = null
+export const restartCore = () => supervisor?.restart()
+
+async function sidecar(): Promise<Send> {
+  const [{ Command }, { resolveResource, appDataDir }] = await Promise.all([import('@tauri-apps/plugin-shell'), import('@tauri-apps/api/path')])
+  const args = ['--disable-warning=ExperimentalWarning', await resolveResource('core/src/main.ts'), '--data', await appDataDir()]
+  supervisor = createSupervisor(
+    async (onLine, onExit) => {
+      const cmd = Command.sidecar('binaries/deaddrop-node', args)
+      cmd.stdout.on('data', onLine)
+      cmd.stderr.on('data', (l: string) => console.warn('[core]', l))
+      cmd.on('close', (e) => onExit(e.code))
+      cmd.on('error', () => onExit(null))
+      const child = await cmd.spawn()
+      return { write: (line) => child.write(line), kill: () => child.kill() }
+    },
+    { onHealth: (h, d) => healthListeners.forEach((l) => l(h, d)) },
+  )
+  return supervisor.send
+}
+
+function httpBridge(): Send {
+  return async (method, params = {}) => {
+    const r = await fetch('/__core', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ method, params }) })
+    if (!r.ok) throw new Error(`Dev bridge HTTP ${r.status}`)
+    const body = (await r.json()) as { result?: unknown; error?: string }
+    if (body.error) throw new Error(body.error)
+    return body.result
+  }
+}
+
+/** Calls the core. Throws when there is no core (browser preview). */
+export async function call<T>(method: string, params?: Record<string, unknown>): Promise<T> {
+  const c = await connect()
+  if (!c.send) throw new Error('No core in browser preview')
+  return (await c.send(method, params)) as T
+}
+
+export async function getBackendInfo(): Promise<BackendInfo> {
+  const c = await connect()
+  if (!c.send) return { runtime: 'browser', version: null, indexer: 'unavailable', search: 'unavailable' }
+  const s = await call<CoreStatus>('status')
+  return { runtime: c.runtime, version: s.version, indexer: 'available', search: 'available' }
+}
+
+/** Native folder picker. Returns null when cancelled or outside the desktop app. */
+export async function pickFolder(): Promise<string | null> {
+  if (!isDesktop) return null
+  const { open } = await import('@tauri-apps/plugin-dialog')
+  const picked = await open({ directory: true, multiple: false, title: 'Choose a folder to index' })
+  return typeof picked === 'string' ? picked : null
+}
+
+export async function openFile(path: string): Promise<void> {
+  const check = checkOpen(path)
+  if (!check.ok) throw new Error(check.reason)
+  const { openPath } = await import('@tauri-apps/plugin-opener')
+  await openPath(path)
+}
+
+export async function revealInFolder(path: string): Promise<void> {
+  const { revealItemInDir } = await import('@tauri-apps/plugin-opener')
+  await revealItemInDir(path)
+}
+
+export async function search(query: string): Promise<SearchResponse> {
+  if (!query.trim()) return { status: 'ok', results: [], tookMs: 0 }
+  const c = await connect()
+  if (!c.send) return { status: 'unavailable', reason: 'browser' }
+  try {
+    return await call<SearchResponse>('search', { query })
+  } catch (e) {
+    return { status: 'error', message: String((e as Error).message ?? e) }
+  }
+}

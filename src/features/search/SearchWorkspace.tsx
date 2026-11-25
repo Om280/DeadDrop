@@ -1,0 +1,292 @@
+import { useNow } from '../../lib/useNow'
+import { ArrowLeft, FolderOpen, FolderPlus, History, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { search } from '../../backend'
+import type { BackendInfo, SearchResponse, SearchResult } from '../../backend/types'
+import { EmptyState } from '../../components/EmptyState'
+import { Button, IconButton, Progress, SectionLabel } from '../../components/ui'
+import { formatCount, formatRelative, splitPath } from '../../lib/format'
+import { addFolderFlow } from '../library/useAddFolder'
+import { removeFolder, useFolders } from '../library/folders'
+import { PreviewPanel } from '../preview/PreviewPanel'
+import { clearHistory, forgetSearch, recordSearch, useHistory } from './history'
+import { ResultsList } from './Results'
+import { SearchField } from './SearchField'
+import './SearchWorkspace.css'
+
+/**
+ * Runs a DOM change inside a View Transition when supported and motion is allowed.
+ * Resolves once the change is applied, so callers never race the deferred update.
+ */
+function withTransition(fn: () => void): Promise<void> {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!document.startViewTransition || reduce) {
+    fn()
+    return Promise.resolve()
+  }
+  return document.startViewTransition(() => flushSync(fn)).updateCallbackDone.catch(() => {})
+}
+
+export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
+  const [input, setInput] = useState('')
+  const [submitted, setSubmitted] = useState<string | null>(null)
+  const [response, setResponse] = useState<SearchResponse | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const request = useRef(0)
+  const listRef = useRef<HTMLUListElement>(null)
+
+  const run = async (raw: string) => {
+    const q = raw.trim()
+    if (!q) return
+    const id = ++request.current
+    const apply = () => {
+      recordSearch(q)
+      setSubmitted(q)
+      setResponse(null)
+      setSelectedId(null)
+    }
+    if (submitted === null) await withTransition(apply)
+    else apply()
+    const r = await search(q)
+    if (id !== request.current) return // a newer search replaced this one
+    setResponse(r)
+    if (r.status === 'ok' && r.results[0]) setSelectedId(r.results[0].documentId)
+  }
+
+  const goHome = () =>
+    withTransition(() => {
+      request.current++
+      setSubmitted(null)
+      setResponse(null)
+      setSelectedId(null)
+    })
+
+  const results = response?.status === 'ok' ? response.results : []
+  const selected = results.find((r) => r.documentId === selectedId) ?? null
+
+  useEffect(() => {
+    if (!selected) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) setSelectedId(null)
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [selected])
+
+  if (submitted === null) {
+    return <SearchHome input={input} setInput={setInput} run={run} />
+  }
+
+  return (
+    <div className={`ws-results ${selected ? 'has-preview' : ''}`}>
+      <div className="ws-list-pane">
+        <div className="ws-docked">
+          <IconButton label="Back to search home" onClick={goHome}>
+            <ArrowLeft />
+          </IconButton>
+          <SearchField size="docked" value={input} onChange={setInput} onSubmit={run} onArrowDownOut={() => listRef.current?.focus()} />
+        </div>
+        <div className="ws-list-scroll">
+          <ResultsBody query={submitted} response={response} info={info} selectedId={selectedId} onSelect={setSelectedId} listRef={listRef} />
+        </div>
+      </div>
+      {selected && <PreviewPanel key={selected.documentId} result={selected} onClose={() => setSelectedId(null)} />}
+    </div>
+  )
+}
+
+function SearchHome({ input, setInput, run }: { input: string; setInput: (v: string) => void; run: (q: string) => void }) {
+  const history = useHistory()
+  const folders = useFolders()
+  const now = useNow()
+  return (
+    <div className="ws-home">
+      <div className="ws-col">
+        <header className="ws-hero">
+          <h1>What do you remember?</h1>
+          <p>
+            {folders.length
+              ? 'Describe a file the way you would to a friend: a topic, a phrase, what it looked like.'
+              : 'Add a folder first. DeadDrop only searches what you choose to index.'}
+          </p>
+        </header>
+        <SearchField size="hero" value={input} onChange={setInput} onSubmit={run} autoFocus />
+
+        {history.length > 0 && (
+          <section className="ws-block" aria-label="Recent searches">
+            <SectionLabel
+              action={
+                <Button variant="ghost" size="sm" onClick={() => void clearHistory().catch(() => {})}>
+                  Clear
+                </Button>
+              }
+            >
+              Recent searches
+            </SectionLabel>
+            <ul className="ws-list">
+              {history.slice(0, 5).map((h) => (
+                <li key={h.query} className="ws-item">
+                  <button
+                    className="ws-item-main"
+                    onClick={() => {
+                      setInput(h.query)
+                      run(h.query)
+                    }}
+                  >
+                    <History size={15} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="ws-item-text">{h.query}</span>
+                    <span className="mono ws-item-meta">{formatRelative(h.at, now)}</span>
+                  </button>
+                  <IconButton className="ws-item-remove" label={`Remove “${h.query}” from history`} onClick={() => void forgetSearch(h.query).catch(() => {})}>
+                    <X />
+                  </IconButton>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {folders.length === 0 ? (
+          <div className="ws-block ws-empty">
+            <EmptyState
+              title="Nothing is indexed yet"
+              actions={
+                <Button variant="primary" icon={<FolderPlus />} onClick={addFolderFlow}>
+                  Add folder
+                </Button>
+              }
+            >
+              <p>Choose a folder and DeadDrop reads what is inside, on this computer only. Nothing is uploaded.</p>
+            </EmptyState>
+          </div>
+        ) : (
+          <section className="ws-block" aria-label="Folders">
+            <SectionLabel
+              action={
+                <Button variant="ghost" size="sm" icon={<FolderPlus />} onClick={addFolderFlow}>
+                  Add folder
+                </Button>
+              }
+            >
+              Folders
+            </SectionLabel>
+            <ul className="ws-list">
+              {folders.map((f) => (
+                <li key={f.path} className="ws-item ws-folder">
+                  <div className="ws-item-main">
+                    <FolderOpen size={15} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="ws-folder-name">{splitPath(f.path).name || f.path}</span>
+                    <span className="mono ws-folder-path">{f.path}</span>
+                    {f.lastScanAt == null ? (
+                      <span className="mono ws-folder-state">scanning</span>
+                    ) : (
+                      <span className="mono ws-item-meta">{formatCount(f.files)} files</span>
+                    )}
+                  </div>
+                  <IconButton className="ws-item-remove" label={`Remove ${f.path} from the library`} onClick={() => removeFolder(f.path)}>
+                    <X />
+                  </IconButton>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ResultsBody({
+  query,
+  response,
+  info,
+  selectedId,
+  onSelect,
+  listRef,
+}: {
+  query: string
+  response: SearchResponse | null
+  info: BackendInfo | null
+  selectedId: string | null
+  onSelect: (id: string) => void
+  listRef: React.RefObject<HTMLUListElement | null>
+}) {
+  if (!response) {
+    return (
+      <div className="ws-status" role="status">
+        <Progress label="Searching" />
+        <span className="mono">Searching…</span>
+      </div>
+    )
+  }
+  if (response.status === 'unavailable') {
+    const copy = {
+      browser: {
+        title: 'Search runs in the desktop app',
+        body: 'This is the browser preview of the interface. The index and the search engine live in the Rust core, which only runs inside the DeadDrop window.',
+      },
+      engine_not_built: {
+        title: 'The search engine is not built yet',
+        body: `Semantic and keyword search arrive in phases 5 and 6${info?.version ? ` (this is v${info.version})` : ''}. “${query}” was saved to your recent searches.`,
+      },
+      no_index: { title: 'Nothing is indexed yet', body: 'Add a folder and let it finish indexing, then search again.' },
+    }[response.reason]
+    return (
+      <div className="ws-state">
+        <EmptyState title={copy.title} mark={[9, 2]}>
+          <p>{copy.body}</p>
+        </EmptyState>
+      </div>
+    )
+  }
+  if (response.status === 'error') {
+    return (
+      <div className="ws-state">
+        <EmptyState title="Search failed" mark={[3, 4]}>
+          <p className="mono selectable">{response.message}</p>
+        </EmptyState>
+      </div>
+    )
+  }
+  if (response.results.length === 0) {
+    return (
+      <div className="ws-state">
+        <EmptyState title={`No files match “${query}”`} mark={[10, 4]}>
+          <p>Try describing the topic differently, or search for a phrase you remember from inside the file.</p>
+        </EmptyState>
+      </div>
+    )
+  }
+  return <ResultsSection query={query} results={response.results} tookMs={response.tookMs} selectedId={selectedId} onSelect={onSelect} listRef={listRef} />
+}
+
+export function ResultsSection({
+  results,
+  tookMs,
+  selectedId,
+  onSelect,
+  listRef,
+}: {
+  query: string
+  results: SearchResult[]
+  tookMs: number
+  selectedId: string | null
+  onSelect: (id: string) => void
+  listRef?: React.RefObject<HTMLUListElement | null>
+}) {
+  const allWeak = results.every((r) => r.confidence === 'weak')
+  return (
+    <>
+      <div className="ws-summary mono" role="status">
+        {results.length} {results.length === 1 ? 'file' : 'files'} · {tookMs} ms
+      </div>
+      {allWeak && (
+        <p className="ws-weak">
+          Only weak matches. These share a few words with your search but may not be what you meant.
+        </p>
+      )}
+      <ResultsList results={results} selectedId={selectedId} onSelect={onSelect} onOpen={() => {}} listRef={listRef} />
+    </>
+  )
+}

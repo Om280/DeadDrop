@@ -1,0 +1,23 @@
+{
+  "name": "@deaddrop/core",
+  "private": true,
+  "version": "0.1.0",
+  "description": "DeadDrop indexing and search core. Runs on Node 24 as a Tauri sidecar (stdio) or a dev bridge (HTTP).",
+  "type": "module",
+  "engines": {
+    "node": ">=24.20.0 <25"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "dev": "node src/main.ts --http 1421"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "mammoth": "^1.13.0",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "overrides": {
+    "sharp": "file:./stubs/sharp",
+    "onnxruntime-web": "file:./stubs/onnxruntime-web"
+  }
+}

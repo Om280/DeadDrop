@@ -1,0 +1,154 @@
+.sf {
+  position: relative;
+  /* view-transition-name makes this a stacking context; lift it so the menu covers what follows. */
+  z-index: 10;
+  width: 100%;
+  view-transition-name: search-field;
+}
+
+.sf-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 52px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-radius: var(--radius-3);
+  background: var(--color-bg-2);
+  box-shadow: inset 0 0 0 1px var(--color-line-2);
+  transition:
+    box-shadow var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+}
+.sf-box:hover {
+  box-shadow: inset 0 0 0 1px var(--color-line-3);
+}
+.sf-box:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--color-signal-line),
+    0 0 0 3px var(--color-signal-dim);
+}
+.sf-docked .sf-box {
+  height: 40px;
+  border-radius: var(--radius-2);
+  padding-left: var(--space-3);
+}
+
+.sf-icon {
+  flex: none;
+  color: var(--color-text-3);
+  transition: color var(--dur-2) var(--ease-out);
+}
+.sf-box:focus-within .sf-icon {
+  color: var(--color-text-1);
+}
+
+.sf-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: 400 15px/22px var(--font-sans);
+  letter-spacing: -0.004em;
+  caret-color: var(--color-signal);
+}
+.sf-docked .sf-input {
+  font: var(--text-body);
+}
+.sf-input::placeholder {
+  color: var(--color-text-3);
+}
+.sf-input:focus-visible {
+  outline: none;
+}
+
+.sf-clear {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-1);
+  color: var(--color-text-3);
+}
+.sf-clear:hover {
+  color: var(--color-text-1);
+  background: var(--color-bg-3);
+}
+
+/* ---------- Suggestions ---------- */
+.sf-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  padding: 6px;
+  border-radius: var(--radius-3);
+  background: var(--color-bg-2);
+  box-shadow: var(--shadow-overlay);
+  transform-origin: top center;
+  animation: sf-menu-in var(--dur-2) var(--ease-out);
+}
+@keyframes sf-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+.sf-group {
+  padding: 10px 10px 4px;
+}
+.sf-group-wrap:first-child .sf-group {
+  padding-top: 4px;
+}
+
+.sf-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-2);
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+.sf-option svg {
+  flex: none;
+  color: var(--color-text-4);
+}
+.sf-option.is-active {
+  background: var(--color-bg-3);
+  color: var(--color-text-1);
+}
+.sf-option.is-active svg {
+  color: var(--color-text-2);
+}
+.sf-option-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-quote {
+  color: var(--color-text-1);
+}
+.sf-when {
+  font-size: 11px;
+  color: var(--color-text-4);
+}
+.sf-enter {
+  color: var(--color-text-3) !important;
+}
+
+/* The search field morphs between hero and docked positions. */
+::view-transition-group(search-field) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}

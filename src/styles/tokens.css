@@ -1,0 +1,92 @@
+/*
+ * DeadDrop design tokens — the single source of truth.
+ * The Figma file "DeadDrop — Product Design" mirrors these names
+ * (color/bg/0 ↔ --color-bg-0, etc.). Change both together.
+ */
+:root {
+  /* Surfaces: graphite, stepped in small even increments so separation comes from tone, not borders. */
+  --color-bg-0: #0a0b0d; /* workspace */
+  --color-bg-1: #0f1113; /* sidebar, chrome */
+  --color-bg-2: #15181b; /* fields, panels */
+  --color-bg-3: #1c2024; /* hover */
+  --color-bg-4: #23282d; /* selected */
+
+  --color-line-1: #1b1f23; /* hairline dividers */
+  --color-line-2: #2a3036; /* control borders */
+  --color-line-3: #3a424a; /* strong borders, focus-adjacent */
+
+  --color-text-1: #e9ecef; /* primary */
+  --color-text-2: #a4abb3; /* secondary */
+  --color-text-3: #6e7680; /* tertiary, metadata */
+  --color-text-4: #4b525a; /* labels, disabled */
+
+  /* Signal: the one accent. Used for focus, matches and the brand marker, never decoration. */
+  --color-signal: #46d5dc;
+  --color-signal-dim: rgb(70 213 220 / 0.14);
+  --color-signal-line: rgb(70 213 220 / 0.42);
+  --color-signal-ink: #06181a;
+
+  --color-amber: #e0b04c; /* indexing, warnings */
+  --color-red: #ee6f5b; /* errors */
+  --color-green: #5dc28e; /* complete */
+
+  /* File families: muted, only on the file glyph tag. */
+  --color-file-doc: #b9c0c8;
+  --color-file-pdf: #e98a6e;
+  --color-file-image: #7fb3e6;
+  --color-file-code: #8ccf9f;
+  --color-file-data: #d6bf6a;
+
+  /* Type */
+  --font-sans: 'Geist Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Cascadia Mono', Consolas, monospace;
+
+  --text-display: 600 28px/34px var(--font-sans);
+  --text-title: 560 15px/20px var(--font-sans);
+  --text-body: 400 13.5px/20px var(--font-sans);
+  --text-strong: 520 13.5px/20px var(--font-sans);
+  --text-small: 400 12.5px/18px var(--font-sans);
+  --text-mono: 400 12px/16px var(--font-mono);
+  --text-label: 500 10.5px/14px var(--font-mono); /* uppercase, tracked */
+  --tracking-display: -0.022em;
+  --tracking-label: 0.08em;
+
+  /* Space: 4px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-14: 56px;
+
+  /* Radius: tight; this is an instrument, not a toy. */
+  --radius-1: 3px; /* tags, kbd */
+  --radius-2: 6px; /* controls, rows */
+  --radius-3: 10px; /* panels, dialogs */
+
+  /* Elevation: only overlays float. */
+  --shadow-overlay: 0 0 0 1px var(--color-line-2), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+
+  /* Layout */
+  --sidebar-w: 224px;
+  --preview-w: 420px;
+  --topbar-h: 44px;
+
+  /* Motion (ease-out from Emil Kowalski's set; UI never uses ease-in) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+  }
+}

@@ -1,0 +1,180 @@
+/* ---------- Home ---------- */
+.ws-home {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  /* The field sits on the upper third, where the eye lands first. */
+  padding: clamp(56px, 13vh, 128px) var(--space-8) var(--space-14);
+}
+.ws-col {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+}
+.ws-hero {
+  margin-bottom: var(--space-6);
+}
+.ws-hero h1 {
+  font: var(--text-display);
+  letter-spacing: var(--tracking-display);
+}
+.ws-hero p {
+  margin-top: 6px;
+  color: var(--color-text-3);
+}
+
+.ws-block {
+  margin-top: var(--space-10);
+}
+.ws-block .section-label {
+  padding: 0 var(--space-1) 0 var(--space-3);
+  margin-bottom: 2px;
+}
+.ws-empty {
+  margin-top: var(--space-14);
+}
+
+.ws-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ws-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-2);
+  transition: background-color 80ms var(--ease-out);
+}
+.ws-item:hover {
+  background: var(--color-bg-2);
+}
+.ws-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 var(--space-3);
+  color: var(--color-text-2);
+}
+button.ws-item-main:hover {
+  color: var(--color-text-1);
+}
+.ws-item-main svg {
+  flex: none;
+  color: var(--color-text-4);
+}
+.ws-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.ws-item-meta {
+  font-size: 11px;
+  color: var(--color-text-4);
+}
+.ws-item-remove {
+  margin-right: 4px;
+  opacity: 0;
+}
+.ws-item:hover .ws-item-remove,
+.ws-item-remove:focus-visible {
+  opacity: 1;
+}
+
+.ws-folder-name {
+  color: var(--color-text-1);
+  white-space: nowrap;
+}
+.ws-folder-path {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--color-text-4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-folder-state {
+  font-size: 11px;
+  color: var(--color-amber);
+  white-space: nowrap;
+}
+
+/* ---------- Results ---------- */
+.ws-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+.ws-results.has-preview {
+  grid-template-columns: minmax(0, 1fr) var(--preview-w);
+}
+.ws-list-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.ws-docked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6) var(--space-3) var(--space-4);
+}
+.ws-docked .sf {
+  max-width: 760px;
+}
+.ws-list-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 var(--space-6) var(--space-10) var(--space-4);
+}
+.ws-list-scroll > * {
+  max-width: 796px;
+}
+.ws-summary {
+  padding: var(--space-2) var(--space-3) var(--space-2) calc(var(--space-3) + 36px);
+  font-size: 11px;
+  color: var(--color-text-4);
+}
+.ws-weak {
+  margin: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 36px);
+  font: var(--text-small);
+  color: var(--color-amber);
+}
+.ws-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 240px;
+  padding: var(--space-6) var(--space-3) 0 calc(var(--space-3) + 36px);
+  font-size: 11px;
+  color: var(--color-text-3);
+}
+.ws-state {
+  padding: var(--space-14) var(--space-3) 0 calc(var(--space-3) + 36px);
+}
+
+/* Narrow windows: the preview overlays the list instead of squeezing it. */
+@media (max-width: 1099px) {
+  .ws-results.has-preview {
+    grid-template-columns: minmax(0, 1fr);
+    position: relative;
+  }
+  .ws-results.has-preview .preview {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: min(var(--preview-w), 92%);
+    box-shadow: var(--shadow-overlay);
+    z-index: 20;
+  }
+}
