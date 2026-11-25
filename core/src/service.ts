@@ -16,6 +16,9 @@ export const VERSION = '0.1.0'
 type ModelState = { state: 'missing' | 'downloading' | 'loading' | 'ready' | 'error'; progress?: number; error?: string }
 
 /** One instance per process. Owns the database, the model, the extractor pool and the indexing job. */
+/** Where the app keeps downloaded language models, relative to its data directory. */
+export const llmDir = (dataDir: string) => join(dataDir, 'models', 'llm')
+
 export class Core {
   readonly db: Db
   readonly dataDir: string
@@ -39,7 +42,7 @@ export class Core {
     this.dataDir = dataDir
     this.db = openDb(join(dataDir, 'deaddrop.db'))
     this.pool = opts.pool === undefined ? new ExtractPool() : opts.pool
-    this.llm = new LlmManager(join(dataDir, 'models', 'llm'), this.db, opts.engineFactory, opts.gpuProbe)
+    this.llm = new LlmManager(llmDir(dataDir), this.db, opts.engineFactory, opts.gpuProbe)
     this.jobs = new Jobs(this.llm, (q) => this.evidence(q))
     void this.llm.refresh()
     if (embedder) {

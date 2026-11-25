@@ -1,6 +1,8 @@
 /**
  * Opt-in (DEADDROP_LLM_TEST=1) and only when a verified generative model is already on disk (never downloads).
- *   DEADDROP_LLM_TEST=1 DEADDROP_LLM_DIR=<root> DEADDROP_LLM_MODEL=<id>   (defaults: .deaddrop-dev/llm, the light model)
+ *   DEADDROP_LLM_TEST=1 [DEADDROP_DATA=<app data dir>] [DEADDROP_LLM_DIR=<models root>] [DEADDROP_LLM_MODEL=<id>]
+ * By default the models are looked up where the app itself keeps them: llmDir(<data dir>), with the dev data dir
+ * (.deaddrop-dev, as used by `npm run core:dev`) unless DEADDROP_DATA names another.
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,8 +12,9 @@ import { findModel } from '../src/llm/catalog.ts'
 import { loadLlamaEngine, type LlmEngine } from '../src/llm/engine.ts'
 import { synthesize, type Evidence } from '../src/llm/synthesize.ts'
 import { modelDir } from '../src/model.ts'
+import { llmDir } from '../src/service.ts'
 
-const ROOT = process.env.DEADDROP_LLM_DIR ?? fileURLToPath(new URL('../../.deaddrop-dev/llm', import.meta.url))
+const ROOT = process.env.DEADDROP_LLM_DIR ?? llmDir(process.env.DEADDROP_DATA ?? fileURLToPath(new URL('../../.deaddrop-dev', import.meta.url)))
 const MODEL = findModel(process.env.DEADDROP_LLM_MODEL ?? 'qwen2.5-1.5b-instruct-q4km')!
 const present = !!process.env.DEADDROP_LLM_TEST && existsSync(join(modelDir(ROOT, MODEL.manifest), MODEL.manifest.files[0].path))
 

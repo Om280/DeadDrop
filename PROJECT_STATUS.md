@@ -42,7 +42,12 @@ Known gaps: answers are extractive only until phase 2; concept extraction is lex
 - The verifier is the same small model: it is a conservative second check, not a guarantee.
 - No Figma screens for Phase 2 (Starter call budget); the UI follows the existing tokens.
 
-## Workflow
+### Tracked follow-ups
+| Id | What | Current behaviour | Proposed fix | Status |
+|---|---|---|---|---|
+| FU-1 | Comparison-table cell values are not validated for correctness | A cell is kept when its words are supported by the cited passage (the same lexical check as claims, at the *inferred* threshold) and passes the verifier. Headings, columns and rows are validated (3a520e3); the value in a cell is not. Seen live: "small" for forward-bias current, taken from "only a small leakage current flows" under reverse bias | Check each cell against the sentence(s) of its passage that mention *both* its subject and its aspect, and drop cells whose words come from a sentence about a different subject; add the verifier's per-cell verdicts | Open |
+| FU-2 | Real-model tests needed `DEADDROP_LLM_DIR` to find the installed model | — | Fixed: default is the app's own `llmDir(<data dir>)` | Done |
+
 - There is no Rust or MSVC on the development machine, by decision. The indexing and search core is TypeScript on
   Node 24.20.0 (a Tauri sidecar), developed and tested locally. Rust compilation and installers come from
   `.github/workflows/windows.yml` on a Windows runner.

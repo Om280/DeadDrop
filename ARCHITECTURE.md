@@ -226,7 +226,11 @@ Retrieval, evidence, generation, validation and the UI are separate modules (`co
      - *inferred*: the cited set, at least 35%;
      - otherwise rejected;
    - duplicates are dropped;
-   - comparison tables need distinct, matching subjects.
+   - comparison tables: subjects come from the question when it names them (enforced by the grammar); a column that
+     only repeats another, rows without two differing values, and duplicate aspects are dropped. **Cell values are
+     not checked for correctness**: a short cell is accepted when it is lexically supported by its cited passage, so a
+     wrong value that reuses the passage's words (e.g. "small" for forward-bias current) can pass. Tracked as FU-1 in
+     PROJECT_STATUS.md.
 6. **Verifier pass**: the same model re-reads each surviving claim against only its passages (JSON enum verdicts). *not_supported* is removed and *partly* is downgraded to *inferred*. A failed verifier keeps the deterministic checks and is shown as "re-check unavailable". This is a second opinion, not proof.
 7. If the output was cut off, one retry with more room. Any failure leaves the Phase 1 quoted answer on screen.
 
