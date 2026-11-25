@@ -1,7 +1,7 @@
 /**
  * Design audit capture: drives headless Chrome over the DevTools protocol (no Playwright needed)
  * against the running dev UI (npm run dev + npm run core:dev) and saves real screenshots.
- *   node design-audit/tools/capture.mjs [states=all|nocore] [widths=1920x1080,1440x900,1280x800]
+ *   node design-audit/tools/capture.mjs [states=all|nocore] [widths=1920x1080,1440x900,1280x800] [theme=archive|obsidian] [subfolder]
  * Uses the test corpus in .deaddrop-dev only; never touches the user's own documents.
  */
 import { spawn } from 'node:child_process'
@@ -11,9 +11,10 @@ import { join } from 'node:path'
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const BASE = 'http://localhost:1420'
-const OUT = new URL('../screens/', import.meta.url)
 const mode = process.argv[2] ?? 'all'
 const sizes = (process.argv[3] ?? '1920x1080,1440x900,1280x800').split(',').map((s) => s.split('x').map(Number))
+const theme = process.argv[4] // archive | obsidian; omitted for the 0.1 baseline captures
+const OUT = new URL(`../screens/${process.argv[5] ? `${process.argv[5]}/` : ''}`, import.meta.url)
 mkdirSync(OUT, { recursive: true })
 
 const port = 9333
@@ -74,14 +75,16 @@ const index = []
 const shot = async (name, w, h, note) => {
   await sleep(450) // let entrance animations settle
   const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })
-  const file = `${name}--${w}x${h}.png`
+  const file = `${name}${theme ? `--${theme}` : ''}--${w}x${h}.png`
   writeFileSync(new URL(file, OUT), Buffer.from(data, 'base64'))
-  index.push({ file, state: name, viewport: `${w}x${h}`, note })
+  index.push({ file, state: name, viewport: `${w}x${h}`, ...(theme ? { theme } : {}), note })
   console.log('saved', file)
 }
 
 await send('Page.enable')
 await send('Runtime.enable')
+// The app reads the theme before first paint (public/theme-init.js); set it before any page script runs.
+if (theme) await send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('deaddrop.theme', ${JSON.stringify(JSON.stringify(theme))})` })
 for (const [w, h] of sizes) {
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
   if (mode === 'nocore') {
@@ -134,6 +137,6 @@ for (const [w, h] of sizes) {
   await shot('13-sidebar-collapsed', w, h, 'Sidebar collapsed (Ctrl B)')
   await js(`dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })), true`)
 }
-writeFileSync(new URL(`index-${mode}.json`, OUT), JSON.stringify(index, null, 2))
+writeFileSync(new URL(`index-${mode}${theme ? `-${theme}` : ''}.json`, OUT), JSON.stringify(index, null, 2))
 ws.close()
 chrome.kill()

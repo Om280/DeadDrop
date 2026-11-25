@@ -60,6 +60,7 @@
 /* ---------- Segmented control: one line, never wraps ---------- */
 .segmented {
   display: inline-flex;
+  align-self: flex-start; /* sized by its options, also inside flex columns */
   max-width: 100%;
   padding: 2px;
   gap: 2px;
@@ -167,7 +168,7 @@
 
 .claim-label {
   font: var(--t-caption);
-  font-variant-caps: all-small-caps;
+  text-transform: uppercase;
   letter-spacing: var(--tracking-caption);
   color: var(--ash);
   white-space: nowrap;
@@ -199,7 +200,7 @@
 }
 .datatable thead th {
   font: var(--t-caption);
-  font-variant-caps: all-small-caps;
+  text-transform: uppercase;
   letter-spacing: var(--tracking-caption);
   color: var(--ash);
   border-bottom: 1px solid var(--rule-strong);

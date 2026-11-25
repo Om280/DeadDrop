@@ -10,13 +10,16 @@ body,
   height: 100%;
   margin: 0;
 }
+#root {
+  overflow: clip; /* the window never scrolls, not even from scrollIntoView; panes do */
+}
 
 body {
   background: var(--bg);
   color: var(--ink);
   font: var(--t-body);
   -webkit-font-smoothing: antialiased;
-  overflow: hidden; /* desktop app: panes scroll, the window never does */
+  overflow: hidden;
   user-select: none;
 }
 
@@ -119,7 +122,7 @@ ol {
 .caption,
 .label {
   font: var(--t-caption);
-  font-variant-caps: all-small-caps;
+  text-transform: uppercase;
   letter-spacing: var(--tracking-caption);
   color: var(--ash);
 }

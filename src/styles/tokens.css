@@ -100,10 +100,10 @@
   --t-body: 400 14px/1.5 var(--font-sans);
   --t-body-strong: 500 14px/1.5 var(--font-sans);
   --t-small: 400 13px/1.45 var(--font-sans);
-  --t-caption: 500 12px/1.4 var(--font-sans); /* with font-variant-caps: all-small-caps (see .caption) */
+  --t-caption: 500 12px/1.4 var(--font-sans); /* uppercase + tracking (see .caption): Geist has no true small caps */
   --t-micro: 400 11px/1.3 var(--font-mono);
   --tracking-display: -0.01em;
-  --tracking-caption: 0.04em;
+  --tracking-caption: 0.06em;
 
   /* ---------- Space: --space-N = N × 4px ---------- */
   --space-1: 4px;
@@ -159,9 +159,11 @@
   --color-text-2: var(--ink-2);
   --color-text-3: var(--ash);
   --color-text-4: var(--ash);
-  --color-signal: var(--signal);
+  /* 0.1 used its accent for data marks, links and progress too; those become Mineral. Signal is now
+     only selection, focus and the primary action, which the new components set explicitly. */
+  --color-signal: var(--mineral);
   --color-signal-dim: var(--signal-wash);
-  --color-signal-line: var(--signal);
+  --color-signal-line: var(--rule-strong);
   --color-signal-ink: var(--signal-ink);
   --color-amber: var(--warning);
   --color-red: var(--error);
