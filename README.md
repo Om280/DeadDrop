@@ -176,3 +176,5 @@ before the Tauri executable. Compressed installer sizes come from CI.
 | Esc | Close suggestions, clear the field, close the preview |
 | Ctrl B | Collapse the sidebar |
 | Ctrl , | Settings |
+
+Local-first semantic file search.
