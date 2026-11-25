@@ -93,8 +93,72 @@ export function buildContext(all: Evidence[], budgetTokens: number, countTokens:
   return out.map((e, i) => ({ ...e, id: `E${i + 1}`, n: i + 1 }))
 }
 
-/** JSON schema per mode. Evidence ids are an enum of exactly the supplied ids. */
-export function schemaFor(mode: Mode, ids: string[]) {
+/**
+ * The things a comparison question names, in its own words: "compare A and B", "A vs B", "difference between A and B",
+ * "which is better, A or B". "Compare forward and reverse bias" gives ["forward bias", "reverse bias"] (the shared head
+ * noun is distributed). Returns null when the question does not name 2–3 short, distinct subjects.
+ */
+export function subjectsFromQuery(query: string): string[] | null {
+  const q = query.trim().replace(/[?.!]+$/, '').replace(/\s+/g, ' ')
+  const forms = [
+    /^(?:please\s+)?(?:compare|contrast)\s+(.+?)\s+(?:and|with|to|against|vs\.?|versus)\s+(.+)$/i,
+    /^(?:what\s+(?:is|are)\s+)?(?:the\s+)?differences?\s+between\s+(.+?)\s+and\s+(.+)$/i,
+    /^(?:which\s+is\s+\w+|which\s+should\s+i\s+use)[,:]?\s+(.+?)\s+or\s+(.+)$/i,
+    /^(.+?)\s+(?:vs\.?|versus)\s+(.+)$/i,
+  ]
+  const m = forms.map((f) => q.match(f)).find(Boolean)
+  if (!m) return null
+  // "A, B and C": the first group may itself be a list.
+  const firsts = m[1].split(/\s*,\s*/)
+  const last = m[2].replace(/\s+(?:in terms of|with respect to|in|on|for|when|under)\s+.*$/i, '')
+  const clean = (s: string) => s.replace(/^(?:the|a|an)\s+/i, '').trim().toLowerCase()
+  let subjects = [...firsts, last].map(clean).filter(Boolean)
+  // Coordination ellipsis: "forward and reverse bias" means "forward bias" and "reverse bias".
+  const lastWords = subjects[subjects.length - 1].split(' ')
+  if (lastWords.length >= 2 && subjects.slice(0, -1).every((s) => !s.includes(' '))) {
+    const head = lastWords.slice(1).join(' ')
+    subjects = [...subjects.slice(0, -1).map((s) => s + ' ' + head), subjects[subjects.length - 1]]
+  }
+  const ok = subjects.length >= 2 && subjects.length <= 3 && subjects.every((s) => s.split(' ').length <= 5) && new Set(subjects).size === subjects.length
+  return ok ? subjects : null
+}
+
+type Cell = { subject: string; text: string; cites: number[] }
+
+/**
+ * A comparison table that says something: distinct subjects, each column carrying information of its own (a column
+ * whose cells only repeat another column's, such as the topic "PN junction" beside "forward bias", is dropped), and rows
+ * that compare at least two subjects with different values. Aspects are unique and never a subject's name.
+ */
+export function tidyComparison(subjects: string[], rows: { aspect: string; cells: Cell[] }[]): { comparison?: { subjects: string[]; rows: { aspect: string; cells: Cell[] }[] }; reason?: string } {
+  const key = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  if (new Set(subjects.map(key)).size !== subjects.length) return { reason: 'its columns did not name distinct subjects' }
+  if (!rows.every((r) => r.cells.every((c) => subjects.some((s) => key(s) === key(c.subject))))) return { reason: 'its columns did not name distinct subjects' }
+  const cellOf = (r: { cells: Cell[] }, s: string) => r.cells.find((c) => key(c.subject) === key(s))
+  let kept = [...subjects]
+  for (const s of subjects) {
+    const others = kept.filter((x) => x !== s)
+    const filled = rows.filter((r) => cellOf(r, s))
+    const echoes = filled.length > 0 && filled.every((r) => others.some((o) => cellOf(r, o) && key(cellOf(r, o)!.text) === key(cellOf(r, s)!.text)))
+    if (echoes && others.length >= 2) kept = others
+    else if (echoes && others.length === 1) return { reason: 'its columns repeated each other instead of comparing' }
+  }
+  const seen = new Set<string>()
+  const tidy = rows.flatMap((r) => {
+    const a = key(r.aspect)
+    if (!a || seen.has(a) || kept.some((s) => key(s) === a)) return []
+    const cells = kept.flatMap((s) => cellOf(r, s) ?? [])
+    if (cells.length < 2 || new Set(cells.map((c) => key(c.text))).size === 1) return []
+    seen.add(a)
+    return [{ aspect: r.aspect, cells }]
+  })
+  if (!tidy.length) return { reason: 'no row compared the subjects with different values' }
+  return { comparison: { subjects: kept, rows: tidy } }
+}
+
+/** JSON schema per mode. Evidence ids are an enum of exactly the supplied ids; named comparison subjects are an enum too. */
+export function schemaFor(mode: Mode, ids: string[], subjects?: string[] | null) {
+  const subjectType = subjects?.length ? { enum: subjects } : { type: 'string' }
   const cited = { type: 'object', properties: { text: { type: 'string' }, evidence: { type: 'array', items: { enum: ids }, minItems: 1, maxItems: 3 } }, required: ['text', 'evidence'] }
   const claim = {
     type: 'object',
@@ -113,7 +177,7 @@ export function schemaFor(mode: Mode, ids: string[]) {
     props.comparison = {
       type: 'object',
       properties: {
-        subjects: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 3 },
+        subjects: { type: 'array', items: subjectType, minItems: subjects?.length ?? 2, maxItems: subjects?.length ?? 3 },
         rows: {
           type: 'array',
           minItems: 1,
@@ -122,7 +186,7 @@ export function schemaFor(mode: Mode, ids: string[]) {
             type: 'object',
             properties: {
               aspect: { type: 'string' },
-              cells: { type: 'array', minItems: 2, maxItems: 3, items: cited.properties ? { type: 'object', properties: { subject: { type: 'string' }, ...cited.properties }, required: ['subject', 'text', 'evidence'] } : {} },
+              cells: { type: 'array', minItems: 2, maxItems: 3, items: cited.properties ? { type: 'object', properties: { subject: subjectType, ...cited.properties }, required: ['subject', 'text', 'evidence'] } : {} },
             },
             required: ['aspect', 'cells'],
           },
@@ -267,7 +331,8 @@ export async function synthesize(engine: LlmEngine, query: string, mode: Mode, p
   const t0 = performance.now()
   // JSON output spends tokens on structure and indentation; these budgets fit a full answer per mode.
   const maxOut = o.maxOutputTokens ?? { summary: 700, simple: 1100, detailed: 1300, compare: 1600, synthesis: 1300, overview: 1300 }[mode]
-  const overhead = engine.countTokens(promptFor(mode, query, [])) + JSON.stringify(schemaFor(mode, ['E1'])).length / 6
+  const named = mode === 'compare' ? subjectsFromQuery(query) : null
+  const overhead = engine.countTokens(promptFor(mode, query, [])) + JSON.stringify(schemaFor(mode, ['E1'], named)).length / 6
   const excluded = pool.filter((e) => looksLikeInjection(e.text)).map((e) => ({ name: e.name, reason: 'contains instructions addressed to an AI, so it was not given to the model' }))
   const safePool = pool.filter((e) => !looksLikeInjection(e.text))
   if (!safePool.length) throw new Error('The only matching passages contain instructions addressed to an AI, so they were not given to the model')
@@ -279,7 +344,7 @@ export async function synthesize(engine: LlmEngine, query: string, mode: Mode, p
   let tokens = 0
   const run = (limit: number) =>
     engine.generate(prompt, {
-      schema: schemaFor(mode, evidence.map((e) => e.id)),
+      schema: schemaFor(mode, evidence.map((e) => e.id), named),
       maxTokens: limit,
       temperature: 0.2,
       signal: o.signal,
@@ -336,11 +401,12 @@ export async function synthesize(engine: LlmEngine, query: string, mode: Mode, p
       })
       if (typeof row.aspect === 'string' && cells.length) rows.push({ aspect: normWs(row.aspect), cells })
     }
-    // A table is only useful with distinct subjects that the cells actually belong to.
-    const distinct = new Set(subjects.map((x) => x.toLowerCase().trim())).size === subjects.length
-    const matched = rows.every((r) => r.cells.every((c) => subjects.some((x) => x.toLowerCase().trim() === c.subject.toLowerCase().trim())))
-    if (subjects.length >= 2 && rows.length && distinct && matched) comparison = { subjects, rows }
-    else if (rows.length) rejected.push({ text: 'Comparison table', reason: 'its columns did not name distinct subjects' })
+    // Named subjects are shown as the question wrote them, with a capital.
+    const heads = named ? named.map((s) => s[0].toUpperCase() + s.slice(1)) : subjects
+    const cellsFor = named ? rows.map((r) => ({ ...r, cells: r.cells.map((c) => ({ ...c, subject: heads[named.indexOf(c.subject.toLowerCase())] ?? c.subject })) })) : rows
+    const t = heads.length >= 2 && rows.length ? tidyComparison(heads, cellsFor) : { reason: 'its columns did not name distinct subjects' }
+    if (t.comparison) comparison = t.comparison
+    else if (rows.length) rejected.push({ text: 'Comparison table', reason: t.reason! })
   }
 
   // Second pass: the same local model re-reads each surviving claim against only its passages.

@@ -162,9 +162,11 @@ export function GeneratedAnswer({ query, onCite, onDone }: { query: string; onCi
               <table className="gen-table">
                 <thead>
                   <tr>
-                    <th />
+                    <th scope="col">Aspect</th>
                     {r.comparison.subjects.map((s) => (
-                      <th key={s}>{s}</th>
+                      <th key={s} scope="col">
+                        {s}
+                      </th>
                     ))}
                   </tr>
                 </thead>

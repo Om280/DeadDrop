@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { LLM_CATALOG, type LlmModel } from '../src/llm/catalog.ts'
 import { GenerationCancelled, SYSTEM_POLICY, type GenerateOptions, type LlmEngine } from '../src/llm/engine.ts'
 import { recommend, type Hardware } from '../src/llm/hardware.ts'
-import { buildContext, checkClaim, detectMode, looksLikeInjection, promptFor, schemaFor, synthesize, type Evidence } from '../src/llm/synthesize.ts'
+import { buildContext, checkClaim, detectMode, looksLikeInjection, promptFor, schemaFor, subjectsFromQuery, synthesize, tidyComparison, type Evidence } from '../src/llm/synthesize.ts'
 import { installModel, modelDir } from '../src/model.ts'
 import { Core } from '../src/service.ts'
 
@@ -415,5 +415,73 @@ describe('model manager and generation jobs (fake engine)', () => {
     const src = readdirSync(new URL('../src/llm/', import.meta.url)).map((f) => readFileSync(new URL(`../src/llm/${f}`, import.meta.url), 'utf8')).join('\n')
     expect(src).not.toMatch(/api\.openai|generativelanguage|anthropic\.com|x\.ai|API_KEY|apiKey/i)
     expect(src).not.toMatch(/\bfetch\(/) // generation never calls the network; only model.ts downloads, on request
+  })
+})
+
+describe('comparison tables: subjects and headings', () => {
+  it('reads the compared subjects from the question', () => {
+    const cases: [string, string[]][] = [
+      ['Compare forward bias and reverse bias', ['forward bias', 'reverse bias']],
+      ['Compare forward and reverse bias', ['forward bias', 'reverse bias']],
+      ['compare the BJT with the MOSFET', ['bjt', 'mosfet']],
+      ['BJT vs MOSFET', ['bjt', 'mosfet']],
+      ['TCP versus UDP?', ['tcp', 'udp']],
+      ['What is the difference between paging and segmentation?', ['paging', 'segmentation']],
+      ['differences between RAM and ROM', ['ram', 'rom']],
+      ['Compare FIFO, LRU and optimal page replacement', ['fifo page replacement', 'lru page replacement', 'optimal page replacement']],
+      ['Which is faster, quicksort or mergesort', ['quicksort', 'mergesort']],
+      ['Compare forward bias and reverse bias in a PN junction', ['forward bias', 'reverse bias']],
+    ]
+    for (const [q, want] of cases) expect(subjectsFromQuery(q), q).toEqual(want)
+    for (const q of ['Explain the PN junction', 'Compare my notes', 'What is reverse bias?', 'forward bias and reverse bias', 'Compare a and a'])
+      expect(subjectsFromQuery(q), q).toBeNull()
+  })
+
+  it('constrains the table to the named subjects in the schema', () => {
+    const s = JSON.stringify(schemaFor('compare', ['E1'], ['forward bias', 'reverse bias']))
+    expect(s).toContain('"subjects":{"type":"array","items":{"enum":["forward bias","reverse bias"]},"minItems":2,"maxItems":2}')
+    expect(s).toContain('"subject":{"enum":["forward bias","reverse bias"]}')
+  })
+
+  const cell = (subject: string, text: string, cites = [1]) => ({ subject, text, cites })
+
+  it('drops a topic column that only repeats another column (the screenshot case)', () => {
+    const t = tidyComparison(['PN Junction', 'Forward Bias', 'Reverse Bias'], [
+      { aspect: 'Depletion Region', cells: [cell('PN Junction', 'narrowed'), cell('Forward Bias', 'narrowed'), cell('Reverse Bias', 'widened')] },
+      { aspect: 'Current Flow', cells: [cell('PN Junction', 'easily through the PN junction'), cell('Forward Bias', 'easily through the PN junction'), cell('Reverse Bias', 'only a small leakage current flows')] },
+      { aspect: 'Diode', cells: [cell('PN Junction', 'Zener diode'), cell('Reverse Bias', 'Zener diode')] },
+    ])
+    expect(t.comparison?.subjects).toEqual(['Forward Bias', 'Reverse Bias'])
+    expect(t.comparison?.rows.map((r) => r.aspect)).toEqual(['Depletion Region', 'Current Flow'])
+  })
+
+  it('drops rows that compare nothing and aspects that repeat or name a subject', () => {
+    const t = tidyComparison(['A', 'B'], [
+      { aspect: 'Speed', cells: [cell('A', 'fast'), cell('B', 'slow')] },
+      { aspect: 'speed', cells: [cell('A', 'quick'), cell('B', 'sluggish')] },
+      { aspect: 'Only one', cells: [cell('A', 'x')] },
+      { aspect: 'Same', cells: [cell('A', 'Zener diode'), cell('B', 'Zener diode')] },
+      { aspect: 'B', cells: [cell('A', 'p'), cell('B', 'q')] },
+    ])
+    expect(t.comparison?.rows.map((r) => r.aspect)).toEqual(['Speed'])
+  })
+
+  it('removes the table, with a reason, when nothing is left to compare', () => {
+    expect(tidyComparison(['A', 'B'], [{ aspect: 'X', cells: [cell('A', 'same'), cell('B', 'same')] }]).reason).toMatch(/repeated each other/)
+    expect(tidyComparison(['A', 'B'], [{ aspect: 'X', cells: [cell('A', 'only')] }]).reason).toMatch(/no row compared/)
+    expect(tidyComparison(['A', 'a'], []).reason).toBe('its columns did not name distinct subjects')
+  })
+
+  it('uses the question\'s subjects as headings even when the model names them differently', async () => {
+    const c = (subject: string, text: string, e: string) => ({ subject, text, evidence: [e] })
+    const engine = fakeEngine([
+      answerJson([{ text: 'Under reverse bias the depletion region widens.', evidence: ['E2'], type: 'stated', quote: '' }], {
+        comparison: { subjects: ['FORWARD BIAS', 'reverse bias'], rows: [{ aspect: 'Depletion region', cells: [c('forward bias', 'The depletion region narrows', 'E1'), c('reverse bias', 'The depletion region widens', 'E2')] }] },
+      }),
+      JSON.stringify({ verdicts: ['supported'] }),
+    ])
+    const a = await synthesize(engine, 'Compare forward bias and reverse bias', 'compare', PASSAGES)
+    expect(a.comparison?.subjects).toEqual(['Forward bias', 'Reverse bias'])
+    expect(JSON.stringify(engine.schemas[0])).toContain('"enum":["forward bias","reverse bias"]')
   })
 })

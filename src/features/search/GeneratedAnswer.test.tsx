@@ -71,6 +71,8 @@ describe('GeneratedAnswer', () => {
     expect(container.querySelector('.gen-claim.is-inferred .gen-kind')?.textContent).toBe('Inferred')
     expect(container.querySelector('.katex')).toBeTruthy() // math rendered
     expect(screen.getByRole('columnheader', { name: 'Reverse bias' })).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'Aspect' })).toBeTruthy()
+    for (const th of document.querySelectorAll('.gen-table th')) expect(th.getAttribute('scope')).toMatch(/^(col|row)$/)
     fireEvent.click(screen.getAllByRole('button', { name: /Source 2: zener\.pdf, p\. 2/ })[0])
     expect(onCite).toHaveBeenCalledWith(expect.objectContaining({ name: 'zener.pdf', page: 2 }))
     fireEvent.click(screen.getByRole('button', { name: /1 statement removed/ }))
