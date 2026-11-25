@@ -159,7 +159,8 @@ table {
   /* Selection is shown with background and an inset edge, both removed in High Contrast: draw a system-colour edge. */
   .nav-item.is-active,
   .is-selected,
-  .segmented-item[aria-checked='true'] {
+  .segmented-item[aria-checked='true'],
+  [role='radio'][aria-checked='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -168,6 +169,12 @@ table {
   .sf-box {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
+  }
+  /* Highlighted search terms remove their background, which left MarkText on Canvas: invisible. */
+  mark {
+    forced-color-adjust: none;
+    background: Mark;
+    color: MarkText;
   }
   .progress-value,
   .index-state-dot {
