@@ -44,8 +44,10 @@ models/
 !.env.example
 coverage
 
-# Local tool settings (machine-specific; not part of the project)
-.claude/
+# Local tool settings (machine-specific; not part of the project), except the shared review agents
+.claude/*
+!.claude/agents/
+!.claude/hooks/
 
 # Temporary and OS files
 *.tmp
