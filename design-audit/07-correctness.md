@@ -21,39 +21,47 @@ Two independent measures share one vocabulary of trust:
 `AnswerPanel.tsx:5-8` turns `partial` into a generic warning that reads as a verdict on the whole answer, including claims the validator
 has just confirmed.
 
-### Fix
-1. **Give coverage a reason, computed deterministically in `answer.ts`** (no model):
-   ```ts
-   coverage: 'sufficient' | 'partial' | 'insufficient'
-   coverageDetail: {
-     documents: number            // distinct documents in the kept evidence
-     strongPassages: number       // existing `strong`
-     missingTerms: string[]       // query content terms (stemmed, stop words and task words such as
-                                  // compare/explain/summarise removed) that occur in no kept passage
-     reason: 'multiple-sources' | 'single-source' | 'missing-terms' | 'weak-matches' | 'none'
-   }
-   ```
-   `reason` precedence: `none` (insufficient) → `missing-terms` (any missing) → `weak-matches` (`strongPassages === 0`) →
-   `single-source` (`documents === 1`) → `multiple-sources`.
-2. **Coverage speaks about the question, claims speak about sentences.** The UI copy is derived from `reason`, never a generic warning:
-   - `single-source`: "From 1 document." (neutral ink, **not** a warning: one good source is not a defect.)
-   - `missing-terms`: "Your files don't mention *breakdown voltage*." (warning tone; names the gap.)
-   - `weak-matches`: "Only loosely related passages were found." (warning tone.)
-   - `multiple-sources`: "From 3 documents."
-3. **Reconciliation rule after generation** (pure function in the UI, `answerTrust(answer, generation)`):
-   - Warning tone is allowed only for `missing-terms` and `weak-matches`.
-   - With `weak-matches`, a generated claim may not be shown as *Stated* unless it is a near-verbatim quotation (C2's threshold);
-     otherwise it is downgraded to *Inferred* in display. This removes the contradiction from the other direction: a weak retrieval
-     cannot sit under confident labels.
-4. The method footer keeps the raw numbers (passages, documents, time) for anyone who wants them.
+### Fix (revised 2026-11-25 after review)
+
+Two principles from the review:
+- **Retrieval is not proof of absence.** Search returns the best passages it found; it never checks every sentence of every file for
+  every meaning. So the app never says "your files don't contain X". It says "No supporting evidence was found in the indexed
+  documents" (or "…for *X*…").
+- **Document count does not decide coverage.** One document can answer a question completely; three documents can each touch it and
+  still leave part unanswered. Coverage is judged from the evidence that is relevant to the question.
+
+**Query-level coverage** (does the evidence address the question?) and **claim-level support** (is this sentence backed by its
+passage?) stay separate concepts with separate wording. Coverage never comments on claims, and claim labels never comment on the question.
+
+1. **Coverage from the question's aspects, not from counts** (`answer.ts`, deterministic, no model):
+   - *Aspects*: the query's content terms (stop words and task words such as compare, explain, summarise, difference, happen removed),
+     stemmed.
+   - *Unmatched aspects*: aspects that occur in none of the relevant evidence passages.
+   - *Focus*: whether the evidence addresses the question as a whole: the best relevant sentence is a clear semantic match
+     (`strongCosine`), or one passage contains at least half of the aspects together.
+   - `insufficient` = no relevant evidence. `partial` = some aspect unmatched, or no focused evidence. `sufficient` = every aspect matched
+     and focused evidence. The number of documents and passages is not an input.
+   - The result carries `coverageDetail: { reason: 'covered' | 'unmatched-terms' | 'loose-matches' | 'no-evidence', unmatched: string[] }`.
+2. **Wording** (`AnswerPanel.tsx`), about the question only:
+   - `covered`: "Grounded in 3 passages" (the count is information, not a verdict).
+   - `unmatched-terms`: "Partly covered: no supporting evidence was found for “breakdown voltage” in the indexed documents".
+   - `loose-matches`: "Partly covered: the closest passages match the question only loosely".
+   - `no-evidence`: "No supporting evidence was found in the indexed documents". The same wording replaces "Nothing in your indexed files
+     matches this question", "Your indexed files do not contain enough relevant material" and the table's "not in your files" cell
+     (which becomes "no evidence found").
+3. Claim labels (Stated / Inferred) are unchanged: they are computed per sentence against the cited passage and remain correct whatever the
+   coverage. The old generic warning "read the sources before relying on this" is removed, because it made coverage read as a verdict on
+   the claims.
+4. The method footer keeps the raw numbers.
 
 ### Tests
-- `answer.test.ts`: one strong document answering exactly → `reason: 'single-source'`, `missingTerms: []`.
-- `answer.test.ts`: a question naming a term absent from the corpus → `missing-terms` listing that term.
-- `AnswerPanel.test.tsx`: `single-source` with all-stated claims renders no warning-tone element; `weak-matches` with a paraphrased
-  "stated" claim renders it as Inferred.
-- Invariant test over a table of (reason × claim kinds): a warning-tone coverage line and a *Stated* label never co-occur unless the claim
-  is a quotation.
+- One document whose passages contain every aspect of the question → `sufficient` (a single source can be complete).
+- Two documents that both match but leave an aspect unmatched → `partial` with that aspect in `unmatched` (several sources can be
+  incomplete).
+- Task words ("compare", "explain", "what happens") never appear in `unmatched`.
+- No evidence → `insufficient`, `reason: 'no-evidence'`, note uses the "No supporting evidence was found" wording.
+- UI: `partial` with `unmatched-terms` names the terms; no rendered coverage line contains "do not cover", "don't contain" or "not in your
+  files"; the old "read the sources before relying" text is gone.
 
 ---
 
@@ -112,7 +120,7 @@ heading (`GeneratedAnswer.tsx:159`, an empty `<th />`).
 3. **Rows**: drop rows with fewer than 2 filled cells (nothing compared); de-duplicate aspects case-insensitively; an aspect may not equal a
    subject name.
 4. **Headings**: the first header cell reads **Aspect** (`<th scope="col">`); subject headers use the casing from the question when parsed;
-   row headers keep `scope="row"`. Cells the files do not cover keep the existing "not in your files" text.
+   row headers keep `scope="row"`. Cells without evidence read "no evidence found" (see C1).
 5. A table dropped by these rules is reported like today: "Comparison table: … " in the removed list, with the specific reason.
 
 ### Tests (`llm.test.ts`, fake engine)
@@ -127,5 +135,5 @@ heading (`GeneratedAnswer.tsx:159`, an empty `<th />`).
 
 ## Order and commits
 
-1. C3 (core + small UI header change), 2. C1 (core detail + UI copy), 3. C2 (UI merge). One commit each, all tests green, then a capture of
+1. C1 (core coverage + UI wording), 2. C2 (UI merge), 3. C3 (core validation + table header). One commit each, all tests green, then a capture of
 states 04–06 to confirm on screen. Only then does the visual work (08-design-system-plan.md) begin.
