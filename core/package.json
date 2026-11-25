@@ -14,10 +14,12 @@
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
     "mammoth": "^1.13.0",
-    "pdfjs-dist": "^6.5.438"
+    "onnxruntime-web": "file:./stubs/onnxruntime-web",
+    "pdfjs-dist": "^6.5.438",
+    "sharp": "file:./stubs/sharp"
   },
   "overrides": {
-    "sharp": "file:./stubs/sharp",
-    "onnxruntime-web": "file:./stubs/onnxruntime-web"
+    "sharp": "$sharp",
+    "onnxruntime-web": "$onnxruntime-web"
   }
 }
