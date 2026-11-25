@@ -108,7 +108,7 @@
   color: var(--color-text-1);
 }
 .gen-kind {
-  font-size: 10.5px;
+  font-size: 11px; /* scale minimum */
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--color-text-3);
@@ -200,7 +200,7 @@
   animation: gen-in var(--dur-2) var(--ease-out);
 }
 .gen-rejected .mono {
-  font-size: 10.5px;
+  font-size: 11px; /* scale minimum */
   color: var(--color-amber);
   margin-left: 6px;
 }

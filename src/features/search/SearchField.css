@@ -24,8 +24,7 @@
 }
 .sf-box:focus-within {
   box-shadow:
-    inset 0 0 0 1px var(--color-signal-line),
-    0 0 0 3px var(--color-signal-dim);
+    inset 0 0 0 1px var(--signal);
 }
 .sf-docked .sf-box {
   height: 40px;

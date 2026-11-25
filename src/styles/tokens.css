@@ -25,6 +25,7 @@
   --ash: #62666b;
   --rule: #dcdcda; /* understated hairline */
   --rule-strong: #80848a; /* interactive boundaries: 3.45 on canvas */
+  --rule-heavy: #1e1f21; /* the 2px masthead rule */
   --signal: #a84b2a; /* coral as text, focus, selection edge: 4.75 on the sidebar */
   --signal-fill: #d97757; /* solid coral: the one primary action */
   --signal-hover: #e08668;
@@ -53,6 +54,7 @@
   --ash: #8e9398; /* supplied #8A8F94 was 4.30 on elevated surfaces */
   --rule: #3a3c40;
   --rule-strong: #75797e; /* 3.55 on canvas, 3.20 on elevated */
+  --rule-heavy: #9ca0a4; /* softened: full ink reads as a glaring bar on graphite */
   --signal: #d97757; /* coral: selection, focus; never body text (4.49 on elevated) */
   --signal-fill: #d97757;
   --signal-hover: #e08668;
@@ -82,6 +84,7 @@
     --ash: #8e9398;
     --rule: #3a3c40;
     --rule-strong: #75797e;
+    --rule-heavy: #9ca0a4;
     --signal: #d97757;
     --signal-fill: #d97757;
     --signal-hover: #e08668;

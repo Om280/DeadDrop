@@ -17,6 +17,9 @@
   padding: 0 10px;
   margin-bottom: var(--space-6);
 }
+.brand svg {
+  flex: none; /* the label fades in the rail; the mark must not shrink away */
+}
 .brand-name {
   font: 600 13px/1 var(--font-sans);
   letter-spacing: 0.14em;

@@ -14,7 +14,7 @@
   justify-content: space-between;
   gap: var(--space-6);
   padding: var(--space-6) 0 var(--space-8);
-  border-top: 2px solid var(--ink);
+  border-top: 2px solid var(--rule-heavy);
   margin-top: var(--space-8);
 }
 .masthead-title {

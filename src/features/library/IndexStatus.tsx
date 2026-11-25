@@ -26,7 +26,8 @@ export function IndexStatus({ state, compact }: { state: IndexState; compact?: b
     <section className="index-status" aria-label="Index status">
       <div className="index-head">
         <span className="label">Index</span>
-        <span className="mono index-state" style={{ color }}>
+        <span className="index-state">
+          <i className="index-state-dot" style={{ background: color }} aria-hidden="true" />
           {status}
         </span>
       </div>
@@ -62,7 +63,6 @@ export function IndexStatus({ state, compact }: { state: IndexState; compact?: b
           <p className="index-line">
             {plural(state.folders, 'folder')} · {plural(state.files, 'file')}
           </p>
-          <Progress value={1} tone="green" label="Index complete" />
         </>
       )}
       {state.kind === 'error' && <p className="index-line index-error">{state.message}</p>}

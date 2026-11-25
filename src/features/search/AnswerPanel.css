@@ -81,7 +81,7 @@
 }
 .ans-flag {
   margin-left: var(--space-2);
-  font-size: 10.5px;
+  font-size: 11px; /* scale minimum */
   color: var(--color-amber);
 }
 
@@ -93,7 +93,7 @@
   margin-left: 3px;
   padding: 0 3px;
   border-radius: var(--radius-1);
-  font-size: 10px;
+  font-size: 11px; /* scale minimum */
   line-height: 16px;
   color: var(--color-signal);
   box-shadow: inset 0 0 0 1px var(--color-signal-line);

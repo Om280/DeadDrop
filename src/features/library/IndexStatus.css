@@ -10,7 +10,16 @@
   justify-content: space-between;
 }
 .index-state {
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--t-micro);
+  color: var(--ink-2);
+}
+.index-state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
 }
 .index-line {
   font: var(--text-small);
