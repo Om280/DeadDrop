@@ -90,7 +90,9 @@ export interface Statement {
 }
 export interface Answer {
   query: string
+  /** Query-level: does the relevant evidence address the question? Separate from per-claim support. */
   coverage: 'sufficient' | 'partial' | 'insufficient'
+  coverageDetail?: { reason: 'covered' | 'unmatched-terms' | 'loose-matches' | 'no-evidence'; unmatched: string[] }
   extract: Statement[]
   synthesis?: { model: string; statements: Statement[] }
   concepts: { label: string; weight: number; cites: number[] }[]

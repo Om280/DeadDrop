@@ -178,7 +178,7 @@ export function GeneratedAnswer({ query, onCite }: { query: string; onCite: (c: 
                                 ))}
                               </>
                             ) : (
-                              <span className="gen-missing">not in your files</span>
+                              <span className="gen-missing">no evidence found</span>
                             )}
                           </td>
                         )

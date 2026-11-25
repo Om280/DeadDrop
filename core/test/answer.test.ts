@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { answer, buildPrompt, extractConcepts, groundStatements, sentenceSpans, type Generator } from '../src/answer.ts'
+import { answer, assessCoverage, buildPrompt, extractConcepts, groundStatements, sentenceSpans, type Generator } from '../src/answer.ts'
 import { Core } from '../src/service.ts'
 import { makePdf } from './corpus.ts'
 
@@ -84,8 +84,15 @@ describe('answer (extractive, no model)', () => {
     const a = await answer(core.db, 'quantum chromodynamics lagrangian', { generator: g })
     expect(a.coverage).toBe('insufficient')
     expect(a.extract).toEqual([])
-    expect(a.note).toMatch(/Nothing in your indexed files/)
+    expect(a.coverageDetail).toEqual({ reason: 'no-evidence', unmatched: [] })
     expect(g.calls).toEqual([])
+  })
+
+  it('judges coverage by the question, not by document count: several documents can still leave a gap', async () => {
+    const a = await answer(core.db, 'reverse bias breakdown voltage of a germanium diode')
+    expect(new Set(a.citations.map((c) => c.documentId)).size).toBeGreaterThanOrEqual(1)
+    expect(a.coverage).toBe('partial')
+    expect(a.coverageDetail).toEqual({ reason: 'unmatched-terms', unmatched: ['germanium'] })
   })
 
   it('does not add answer queries to search history', async () => {
@@ -161,5 +168,34 @@ describe('concept extraction', () => {
     expect(labels).toContain('MOSFET')
     expect(labels).toContain('insulated gate')
     expect(labels.some((l) => /^(the|and|has)$/i.test(l))).toBe(false)
+  })
+})
+
+describe('query-level coverage', () => {
+  it('one passage can cover the question completely', () => {
+    const r = assessCoverage('what happens to the depletion region in reverse bias', ['Under reverse bias the depletion region widens.'], false)
+    expect(r).toEqual({ coverage: 'sufficient', coverageDetail: { reason: 'covered', unmatched: [] } })
+  })
+
+  it('many passages can still leave part of the question without evidence', () => {
+    const passages = ['Forward bias narrows the depletion region.', 'Reverse bias widens the depletion region.', 'Bias sets the operating point.']
+    const r = assessCoverage('forward bias reverse bias leakage current', passages, true)
+    expect(r.coverage).toBe('partial')
+    expect(r.coverageDetail).toEqual({ reason: 'unmatched-terms', unmatched: ['leakage', 'current'] })
+  })
+
+  it('scattered matches with no passage addressing the question are partial; a clear match is not', () => {
+    const passages = ['alpha one', 'beta two', 'gamma three', 'delta four']
+    expect(assessCoverage('alpha beta gamma delta', passages, false).coverageDetail.reason).toBe('loose-matches')
+    expect(assessCoverage('alpha beta gamma delta', passages, true).coverage).toBe('sufficient')
+  })
+
+  it('never reports task words as gaps', () => {
+    const r = assessCoverage('Compare and explain briefly: what happens in forward bias? Summarise the differences', ['Forward bias narrows the depletion region.'], false)
+    expect(r.coverageDetail.unmatched).toEqual([])
+  })
+
+  it('no evidence is insufficient, whatever the question', () => {
+    expect(assessCoverage('anything', [], true)).toEqual({ coverage: 'insufficient', coverageDetail: { reason: 'no-evidence', unmatched: [] } })
   })
 })

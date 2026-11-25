@@ -44,7 +44,7 @@ describe('AnswerPanel', () => {
     }
     const { container } = render(<AnswerPanel answer={a} loading={false} onCite={() => {}} onConcept={() => {}} />)
     expect(screen.getByText(/Synthesis/)).toBeTruthy()
-    expect(container.querySelector('.ans-line.is-unsupported')?.textContent).toMatch(/not in your files/)
+    expect(container.querySelector('.ans-line.is-unsupported')?.textContent).toMatch(/no supporting evidence found/)
     expect(container.querySelectorAll('.ans-line.is-inferred')).toHaveLength(1)
   })
 
@@ -56,9 +56,9 @@ describe('AnswerPanel', () => {
   })
 
   it('says honestly when the files do not cover the question', () => {
-    render(<AnswerPanel answer={{ ...base, coverage: 'insufficient', extract: [], concepts: [], citations: [], note: 'Nothing in your indexed files matches this question.' }} loading={false} onCite={() => {}} onConcept={() => {}} />)
-    expect(screen.getByText(/Your files do not cover this/)).toBeTruthy()
-    expect(screen.getByText(/Nothing in your indexed files/)).toBeTruthy()
+    render(<AnswerPanel answer={{ ...base, coverage: 'insufficient', extract: [], concepts: [], citations: [], coverageDetail: { reason: 'no-evidence', unmatched: [] } }} loading={false} onCite={() => {}} onConcept={() => {}} />)
+    expect(screen.getByText(/No supporting evidence was found in the indexed documents/)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/do not cover|don.t contain|not in your files/i)
   })
 
   it('shows progress while the answer is prepared', () => {

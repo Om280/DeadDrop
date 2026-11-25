@@ -1,12 +1,7 @@
 import type { Answer, Citation, Statement } from '../../backend/types'
 import { Progress } from '../../components/ui'
+import { coverageLine } from './answerText'
 import './AnswerPanel.css'
-
-const COVERAGE: Record<Answer['coverage'], (n: number) => string> = {
-  sufficient: (n) => `Grounded in ${n} ${n === 1 ? 'passage' : 'passages'}`,
-  partial: () => 'Partial match: read the sources before relying on this',
-  insufficient: () => 'Your files do not cover this',
-}
 
 function Cites({ cites, citations, onCite }: { cites: number[]; citations: Citation[]; onCite: (c: Citation) => void }) {
   return (
@@ -30,7 +25,7 @@ function Line({ s, citations, onCite }: { s: Statement; citations: Citation[]; o
     <p className={`ans-line is-${s.kind}`}>
       <span className="ans-text selectable">{s.text}</span>
       <Cites cites={s.cites} citations={citations} onCite={onCite} />
-      {s.kind === 'unsupported' && <span className="ans-flag mono">not in your files</span>}
+      {s.kind === 'unsupported' && <span className="ans-flag mono">no supporting evidence found</span>}
     </p>
   )
 }
@@ -73,7 +68,7 @@ export function AnswerPanel({
       <div className="ans-head">
         <h2 className="label">Answer</h2>
         <span className="mono ans-meta">
-          {COVERAGE[answer.coverage](used || answer.citations.length)} · {answer.tookMs} ms
+          {coverageLine(answer, used || answer.citations.length)} · {answer.tookMs} ms
         </span>
       </div>
 

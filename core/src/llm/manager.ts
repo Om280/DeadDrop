@@ -299,7 +299,7 @@ export class Jobs {
       signal.throwIfAborted()
       if (ev.coverage === 'insufficient' || !ev.evidence.length) {
         job.state = 'abstained'
-        job.note = ev.note ?? 'Your indexed files do not contain enough relevant material to answer this.'
+        job.note = ev.note ?? 'No supporting evidence was found in the indexed documents.'
         return
       }
       job.state = 'loading'

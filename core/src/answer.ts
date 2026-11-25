@@ -44,7 +44,9 @@ export interface Concept {
 
 export interface Answer {
   query: string
+  /** Query-level: does the relevant evidence address the question? Independent of document count and of claim support. */
   coverage: 'sufficient' | 'partial' | 'insufficient'
+  coverageDetail: CoverageDetail
   /** Verbatim sentences from the evidence: what the documents explicitly say. */
   extract: Statement[]
   /** Generated synthesis, grounded per sentence. Absent without a generative model. */
@@ -53,6 +55,12 @@ export interface Answer {
   citations: Citation[]
   note?: string
   tookMs: number
+}
+
+export interface CoverageDetail {
+  reason: 'covered' | 'unmatched-terms' | 'loose-matches' | 'no-evidence'
+  /** Question terms that occur in none of the relevant evidence passages (as written in the question). */
+  unmatched: string[]
 }
 
 /** A local text generator (e.g. llama.cpp). Only ever sees the numbered evidence. */
@@ -85,8 +93,17 @@ const STOP = new Set(
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? []
 const contentWords = (s: string) => words(s).filter((w) => w.length > 2 && !STOP.has(w))
+// Words that say what to do with the answer, not what it is about; they are never coverage gaps.
+// shortcut: a fixed list, so an unusual task verb can show up as an unmatched term; revisit if users report it.
+const TASK = new Set(
+  ('compare comparison contrast explain explanation describe description summarise summarize summary overview define definition ' +
+    'meaning mean means difference differences differ tell give show list brief briefly simple simply detail details detailed ' +
+    'happen happens happened work works working way ways thing things kind role purpose important importance notes note file files ' +
+    'document documents say says said about know learn learned studied')
+    .split(/\s+/),
+)
 /** Light stemming so "sorting" meets "sort" when scoring; not used for display. */
-const stem = (w: string) => w.replace(/(ings?|ed|es|s|ly)$/, '').slice(0, 8)
+const stem = (w: string) => w.replace(/(ings?|ed|es|s|ly)$/, '').replace(/e$/, '').slice(0, 8) // diode and diodes meet
 
 /** Sentence spans within a chunk. Splits on terminal punctuation and on line breaks (lists, slides). */
 export function sentenceSpans(text: string): { start: number; end: number }[] {
@@ -222,6 +239,23 @@ export function groundStatements(text: string, evidence: Map<number, string>): S
   return out
 }
 
+/**
+ * Query-level coverage, judged from the relevant evidence only: every aspect of the question must occur in it,
+ * and it must address the question as a whole (a clear semantic match, or one passage holding at least half of
+ * the aspects together). How many documents or passages there are is deliberately not an input.
+ */
+export function assessCoverage(query: string, passages: string[], clearMatch: boolean): { coverage: Answer['coverage']; coverageDetail: CoverageDetail } {
+  if (!passages.length) return { coverage: 'insufficient', coverageDetail: { reason: 'no-evidence', unmatched: [] } }
+  const aspects = new Map<string, string>()
+  for (const w of contentWords(query)) if (!TASK.has(w) && !TASK.has(stem(w))) aspects.set(stem(w), aspects.get(stem(w)) ?? w)
+  const inPassage = passages.map((p) => new Set(contentWords(p).map(stem)))
+  const unmatched = [...aspects].filter(([t]) => !inPassage.some((p) => p.has(t))).map(([, w]) => w)
+  const together = aspects.size ? Math.max(...inPassage.map((p) => [...aspects.keys()].filter((t) => p.has(t)).length)) / aspects.size : 0
+  if (unmatched.length) return { coverage: 'partial', coverageDetail: { reason: 'unmatched-terms', unmatched } }
+  if (!clearMatch && together < 0.5) return { coverage: 'partial', coverageDetail: { reason: 'loose-matches', unmatched: [] } }
+  return { coverage: 'sufficient', coverageDetail: { reason: 'covered', unmatched: [] } }
+}
+
 export async function answer(db: Db, query: string, o: AnswerOptions = {}): Promise<Answer> {
   const t0 = performance.now()
   const q = query.trim().slice(0, 500)
@@ -229,7 +263,7 @@ export async function answer(db: Db, query: string, o: AnswerOptions = {}): Prom
   const e = o.embedder ?? null
   const r = await search(db, q, { embedder: e, vectors: o.vectors, strongCosine: e?.strongCosine, floor: e?.floor, limit: 12, record: false })
   if (!r.evidence.length) {
-    return done({ coverage: 'insufficient', extract: [], concepts: [], citations: [], note: 'Nothing in your indexed files matches this question.' })
+    return done({ coverage: 'insufficient', coverageDetail: { reason: 'no-evidence', unmatched: [] }, extract: [], concepts: [], citations: [] })
   }
 
   // Evidence: best chunks first, at most `perDocument` from one file so one long PDF cannot crowd out the rest.
@@ -288,11 +322,11 @@ export async function answer(db: Db, query: string, o: AnswerOptions = {}): Prom
     ...(c.heading ? { heading: c.heading } : {}),
     source: c.source,
   }))
-  const keptPicked = keptChunks.map((ci) => picked[ci])
-  const strong = keptPicked.filter((p) => p.keyword || (p.cosine ?? 0) >= (e?.strongCosine ?? Infinity)).length
-  // Sufficient: two independent strong sources, or one strong source that clearly answers the question.
-  const clear = e ? Math.max(0, ...relevant.map((c) => c.sem)) >= (e.strongCosine ?? Infinity) : best >= 0.5
-  const coverage: Answer['coverage'] = !kept.length ? 'insufficient' : strong >= 2 || (strong >= 1 && clear) ? 'sufficient' : 'partial'
+  const { coverage, coverageDetail } = assessCoverage(
+    q,
+    kept.map((c) => c.content),
+    e ? Math.max(0, ...relevant.map((c) => c.sem)) >= (e.strongCosine ?? Infinity) : best >= 0.5,
+  )
 
   // Extractive synthesis: a diverse few of the relevant sentences (MMR), verbatim.
   const want = o.sentences ?? 4
@@ -340,5 +374,5 @@ export async function answer(db: Db, query: string, o: AnswerOptions = {}): Prom
     }
   }
   if (!extract.length && !synthesis) note ??= 'Matching files were found, but no passage answers the question directly.'
-  return done({ coverage, extract, ...(synthesis ? { synthesis } : {}), concepts, citations, ...(note ? { note } : {}) })
+  return done({ coverage, coverageDetail, extract, ...(synthesis ? { synthesis } : {}), concepts, citations, ...(note ? { note } : {}) })
 }
