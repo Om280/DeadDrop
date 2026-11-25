@@ -166,7 +166,7 @@ in favour of Geist small caps.
 - Reading measure: prose **max 68ch** (≈ 680 px at 16 px). Tables and figures may span the full grid.
 - Search results layout (≥ 1440): answer in columns 1–8, a **margin column** 9–12 for sources, concepts and method notes (marginalia). At
   1280 the margin column folds below the answer.
-- Baseline: 4 px. Spacing tokens: `--s-1` 4 · `--s-2` 8 · `--s-3` 12 · `--s-4` 16 · `--s-5` 24 · `--s-6` 32 · `--s-7` 48 · `--s-8` 64 · `--s-9` 96.
+- Baseline: 4 px. Spacing tokens keep the existing convention `--space-N` = N × 4 px: 1, 2, 3, 4, 6, 8, 12, 16, 24 (4 … 96 px).
 - One left edge per column: every element in a column starts at its x; icons and back arrows hang outside it in the margin.
 
 ### 5.3 Dividers, depth and shape
@@ -207,7 +207,7 @@ in favour of Geist small caps.
 
 ### 6.5 Motion
 - Durations: `--d-fast` 120 ms (hover, press), `--d-base` 180 ms (menus, segmented control), `--d-slow` 240 ms (sheet in/out).
-- Easing: `--ease-out: cubic-bezier(0.2, 0, 0, 1)`; exits use `--ease-in: cubic-bezier(0.4, 0, 1, 1)` at 0.75× the duration.
+- Easing: the existing `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` for enter and exit (exits at 0.75× the duration); no ease-in in UI.
 - Animate only `opacity` and `transform`. The generated answer fades in as a block (no typewriter effect, no per-word streaming jitter).
 - Loading: a 1 px ink progress rule under the masthead, not spinners; skeletons only for result rows.
 - `prefers-reduced-motion: reduce`: all durations 0 except opacity fades (≤ 120 ms).
