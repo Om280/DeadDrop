@@ -8,6 +8,7 @@ import { LibraryView } from '../features/library/LibraryView'
 import { FOCUS_SEARCH_EVENT } from '../features/search/SearchField'
 import { SearchWorkspace } from '../features/search/SearchWorkspace'
 import { SettingsView } from '../features/settings/SettingsView'
+import { ShortcutsDialog } from '../layout/ShortcutsDialog'
 import { Sidebar } from '../layout/Sidebar'
 import { useRoute } from './routes'
 import './App.css'
@@ -20,6 +21,7 @@ export function App() {
   const [route, navigate] = useRoute()
   const [info, setInfo] = useState<BackendInfo | null>(null)
   const [collapsed, setCollapsed] = useState(() => matchMedia(NARROW).matches)
+  const [keysOpen, setKeysOpen] = useState(false)
   useStatusPolling(info !== null && info.runtime !== 'browser')
   const index = useIndexState()
 
@@ -51,6 +53,12 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+      if (e.key === '?' && !e.ctrlKey && !e.altKey && !typing) {
+        e.preventDefault()
+        setKeysOpen(true)
+        return
+      }
       if (!e.ctrlKey || e.altKey) return
       const k = e.key.toLowerCase()
       if (k === 'k') {
@@ -86,6 +94,7 @@ export function App() {
         </div>
       </main>
       <Toaster />
+      <ShortcutsDialog open={keysOpen} onClose={() => setKeysOpen(false)} />
     </div>
   )
 }

@@ -1,0 +1,42 @@
+.shortcuts {
+  width: min(480px, calc(100vw - 2 * var(--margin)));
+  padding: var(--space-6);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-0);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+}
+.shortcuts::backdrop {
+  background: var(--scrim);
+}
+.shortcuts[open] {
+  animation: shortcuts-in var(--dur-2) var(--ease-out);
+}
+@keyframes shortcuts-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.shortcuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--space-4);
+  border-bottom: 2px solid var(--rule-heavy);
+}
+.shortcuts-list {
+  margin: var(--space-3) 0 0;
+}
+.shortcuts-list > div {
+  display: grid;
+  grid-template-columns: 9ch minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.shortcuts-list dd {
+  margin: 0;
+  color: var(--ink-2);
+}

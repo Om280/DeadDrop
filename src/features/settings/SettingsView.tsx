@@ -13,6 +13,7 @@ import { clearHistory, useHistory } from '../search/history'
 import { Page, SegmentedControl } from '../../components/editorial'
 import { setTheme, themeStore, type ThemeChoice } from '../../lib/theme'
 import { useStore } from '../../lib/store'
+import { SHORTCUTS } from '../../lib/shortcuts'
 import { ModelManager } from './ModelManager'
 import './SettingsView.css'
 
@@ -34,14 +35,6 @@ const THEMES = [
   ['dark', 'Dark'],
 ] as const satisfies readonly (readonly [ThemeChoice, string])[]
 
-const SHORTCUTS: [string, string][] = [
-  ['Ctrl K', 'Focus search'],
-  ['↑ ↓', 'Move through suggestions and results'],
-  ['Enter', 'Search, or open the selected suggestion'],
-  ['Esc', 'Close suggestions, clear the field, close the preview'],
-  ['Ctrl B', 'Collapse or expand the sidebar'],
-  ['Ctrl ,', 'Open settings'],
-]
 
 export function SettingsView({ info }: { info: BackendInfo | null }) {
   const folders = useFolders()
