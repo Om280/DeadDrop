@@ -216,6 +216,12 @@ export async function indexAll(db: Db, opts: { signal?: AbortSignal; onProgress?
           error = 'No text found'
         }
       } catch (e) {
+        // Unreadable or changed since it was hashed says nothing about its contents: keep what is indexed and retry next run.
+        if ((await hashFile(file.path).catch(() => null)) !== hash) {
+          p.issues.push({ path: file.path, error: (e as Error).message ?? String(e) })
+          p.done++
+          return
+        }
         status = e instanceof SkipFile ? 'skipped' : 'error'
         error = (e as Error).message ?? String(e)
       }

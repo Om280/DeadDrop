@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openDb, type Db } from '../src/db.ts'
 import { unreadBy } from '../src/files.ts'
 import { addFolder, indexAll, listFolders } from '../src/indexer.ts'
+import type { ExtractPool } from '../src/pool.ts'
 import type { Embedder } from '../src/types.ts'
 
 /** Paths that fail as a disconnected drive or a permission change would: before, or partway through, being read. */
@@ -195,6 +196,32 @@ describe('unavailable files are not deleted files', () => {
     await index()
     expect(snapshot("d.name = 'a.txt'")).toEqual(before)
     expect(names()).toContain('copy.txt')
+  })
+
+  it('a drive that drops while a changed file is being read keeps the old text, and the file is read again later', async () => {
+    const before = snapshot()
+    write('top.txt', 'Rewritten, longer text about segmentation instead.')
+    const pool = {
+      size: 1,
+      run: async () => {
+        renameSync(root, away)
+        throw new Error('ENOENT')
+      },
+    } as unknown as ExtractPool
+    const p = await indexAll(db, { embedder, pool })
+    expect(p.issues).toEqual([{ path: join(root, 'top.txt'), error: 'ENOENT' }])
+    expect(snapshot()).toEqual(before)
+    renameSync(away, root)
+    expect((await index()).total).toBe(1)
+    expect(snapshot("d.name = 'top.txt'").chunks[0].content).toContain('segmentation')
+  })
+
+  it('a file that is readable but cannot be understood is still recorded as an error, once', async () => {
+    write('top.txt', 'Rewritten, longer text about segmentation instead.')
+    const pool = { size: 1, run: async () => Promise.reject(new Error('bad contents')) } as unknown as ExtractPool
+    await indexAll(db, { embedder, pool })
+    expect(snapshot("d.name = 'top.txt'").documents[0]).toMatchObject({ status: 'error', error: 'bad contents' })
+    expect((await index()).total).toBe(0)
   })
 
   it('genuine deletions, of a file and of a whole folder, are removed with their chunks', async () => {
