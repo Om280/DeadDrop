@@ -1,6 +1,6 @@
 import { checkOpen } from './openPolicy'
 import { createSupervisor, type CoreHealth } from './supervisor'
-import type { AnswerResponse, BackendInfo, CoreStatus, FileResult, FileSearchOk, FileSearchParams, FileSearchResponse, SearchResponse } from './types'
+import type { AnswerResponse, BackendInfo, CoreStatus, FileResult, FileSearchOk, FileSearchParams, FileSearchResponse, SearchResponse, SimilarFilesResult } from './types'
 
 export { checkOpen } from './openPolicy'
 
@@ -138,6 +138,11 @@ export async function searchFiles(params: FileSearchParams): Promise<FileSearchR
   } catch (e) {
     return { status: 'error', message: String((e as Error).message ?? e) }
   }
+}
+
+/** Indexed files whose passages are closest in meaning to these files'. Throws when the search fails. */
+export function findSimilarFiles(uids: string[]): Promise<SimilarFilesResult> {
+  return call<SimilarFilesResult>('files.similar', { uids })
 }
 
 /** Files related by meaning, found after the fast results. Empty when no embedding model is loaded. */

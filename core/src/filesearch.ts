@@ -5,8 +5,9 @@
 import { sep } from 'node:path'
 import type { Db } from './db.ts'
 import { parseQuery } from './query.ts'
+import { similarDocuments } from './similar.ts'
 import { ftsQuote, snippet, terms, type VectorIndex } from './search.ts'
-import type { Embedder, FileFilter, FileReason, FileResult, FileSearchOk, FileSearchParams } from './types.ts'
+import type { Embedder, FileFilter, FileReason, FileResult, FileSearchOk, FileSearchParams, SimilarFilesResult, SimilarPassage } from './types.ts'
 
 const LIMIT = 100
 /** Most matches read per retriever. Very common words stop here instead of visiting the whole index. */
@@ -254,6 +255,9 @@ export function editDistance(a: string, b: string, max: number): number {
   return Math.min(prev[b.length], max + 1)
 }
 
+/** How far below the best passage a related file may score. */
+const RELATED_MARGIN = 0.08
+
 /** Files whose text means something similar. A lead to look at, not a match for the words. */
 export async function relatedFiles(db: Db, params: FileSearchParams, embedder: Embedder | null, vectors: VectorIndex): Promise<FileResult[]> {
   const { text, phrases, filters } = resolve(db, params)
@@ -262,15 +266,40 @@ export async function relatedFiles(db: Db, params: FileSearchParams, embedder: E
   const w = where(filters)
   const get = db.prepare(`select ${COLS}, c.content, c.page from chunks c join documents d on d.id = c.document_id where c.id = ? ${w.sql}`)
   const out = new Map<number, FileResult>()
-  for (const c of vectors.search(db, embedder.id, qv, 100)) {
-    if (c.score < embedder.floor) break
+  const hits = vectors.search(db, embedder.id, qv, 100)
+  for (const c of hits) {
+    // A level that is close for one query is noise for another, so the rest are held to the best.
+    if (c.score < Math.max(embedder.floor, hits[0].score - RELATED_MARGIN)) break
     const row = get.get(c.id, ...w.args) as unknown as (Row & { content: string; page: number | null }) | undefined
     if (!row || out.has(row.id)) continue
     const r = toResult({ row, score: SCORE.semantic, reasons: new Set(['semantic']), chunk: row }, terms(text))
     out.set(row.id, { ...r, confidence: c.score >= embedder.strongCosine ? 'strong' : 'weak' })
-    if (out.size === 20) break
+    if (out.size === 10) break
   }
   return [...out.values()]
+}
+
+/** Strong passage-to-passage cosine for BGE small: above 99% of unrelated document pairs measured (0.82). */
+const SIMILAR_STRONG = 0.83
+
+/** Indexed files whose passages are closest in meaning to these files'. */
+export async function similarFiles(db: Db, uids: string[], embedder: Embedder | null, signal?: AbortSignal): Promise<SimilarFilesResult> {
+  if (!embedder) return { results: [], reason: 'no-model' }
+  const found = await similarDocuments(db, { uids, modelId: embedder.id, floor: embedder.floor, strongCosine: SIMILAR_STRONG, limit: 10, signal })
+  const get = db.prepare(`select ${COLS} from documents d where d.id = ?`)
+  const passage = (p: SimilarPassage): SimilarPassage => ({ text: snippet(p.text, [], 200).text, ...(p.page != null ? { page: p.page } : {}), ...(p.heading ? { heading: p.heading } : {}) })
+  const results = found.results.map((r) => ({
+    file: { ...toResult({ row: get.get(r.documentId) as unknown as Row, score: SCORE.semantic, reasons: new Set(['semantic']) }, []), confidence: r.confidence },
+    explanation: r.explanation,
+    pairs: r.pairs.map((p) => ({ source: passage(p.source), target: passage(p.target) })),
+  }))
+  return found.skipped.length >= new Set(uids).size ? { results, reason: 'no-text' } : { results }
+}
+
+/** Document uids from the other process. */
+export function checkUids(v: unknown): string[] {
+  if (!Array.isArray(v) || !v.length || v.length > 48 || !v.every((u) => typeof u === 'string' && /^[0-9a-f]{32}$/.test(u))) throw new Error('Invalid parameter: uids')
+  return v
 }
 
 const FAMILIES = new Set(['pdf', 'document', 'image', 'code', 'data', 'text', 'presentation', 'audio', 'video', 'archive', 'other'])

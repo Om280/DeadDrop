@@ -8,7 +8,7 @@ import { BGE_SMALL, installModel } from './model.ts'
 import { ExtractPool } from './pool.ts'
 import { Jobs, LlmManager, type EngineFactory } from './llm/manager.ts'
 import type { Evidence } from './llm/synthesize.ts'
-import { checkFileSearch, relatedFiles, searchFiles } from './filesearch.ts'
+import { checkFileSearch, checkUids, relatedFiles, searchFiles, similarFiles } from './filesearch.ts'
 import { search, VectorIndex } from './search.ts'
 import type { Embedder, IndexState } from './types.ts'
 import { FolderWatcher } from './watcher.ts'
@@ -34,6 +34,7 @@ export class Core {
   /** What to index once the current run ends: these folders, or all of them. */
   private rerun: Set<string> | 'all' | null = null
   private watcher: FolderWatcher | null = null
+  private similar: AbortController | null = null
   /** The user stopped indexing: changes on disk must not restart it, only they can. */
   private stopped = false
   private lastRun: Progress | null = null
@@ -129,6 +130,7 @@ export class Core {
   /** Stops indexing and generation, releases the model, terminates extraction workers and closes the database. */
   async close(): Promise<void> {
     this.watcher?.close()
+    this.similar?.abort()
     this.jobs.cancelAll()
     await this.llm.close().catch(() => {})
     this.cancelIndex()
@@ -241,6 +243,12 @@ export class Core {
         return searchFiles(this.db, checkFileSearch(params))
       case 'files.semantic':
         return relatedFiles(this.db, checkFileSearch(params), this.embedder, this.vectors)
+      case 'files.similar': {
+        const uids = checkUids(params.uids)
+        this.similar?.abort() // only the latest request matters, and each reads every vector
+        this.similar = new AbortController()
+        return similarFiles(this.db, uids, this.embedder, this.similar.signal)
+      }
       case 'answer':
         return this.answer(str('query').slice(0, 500))
       case 'llm.status':

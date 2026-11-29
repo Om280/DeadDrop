@@ -202,6 +202,46 @@
   color: var(--ash);
 }
 
+.fs-back {
+  padding: 0 var(--space-5) var(--space-2);
+}
+.fs-back .btn,
+.fs-similar .btn {
+  max-width: 100%;
+  margin-left: calc(-1 * var(--space-2));
+  overflow-wrap: anywhere;
+  white-space: normal;
+  height: auto;
+  min-height: 24px;
+  text-align: left;
+}
+.fs-detail h2:focus {
+  outline: none;
+}
+.fs-detail h2:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.fs-similar-note:empty {
+  display: none;
+}
+.fs-similar-note,
+.fs-similar p,
+.fs-similar dt {
+  margin-top: var(--space-2);
+  font: var(--t-small);
+  color: var(--ash);
+}
+.fs-similar li {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.fs-similar dd {
+  margin: 0;
+  font: var(--t-small);
+  color: var(--ink-2);
+}
+
 /* ---------- Windows High Contrast ---------- */
 @media (forced-colors: active) {
   .fs-select select,

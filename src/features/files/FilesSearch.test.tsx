@@ -9,6 +9,7 @@ const b = vi.hoisted(() => ({
   openCheck: { ok: true } as { ok: true } | { ok: false; reason: string },
   searchFiles: vi.fn(),
   searchFilesByMeaning: vi.fn(),
+  findSimilarFiles: vi.fn(),
   search: vi.fn(),
   openFile: vi.fn(async () => {}),
   revealInFolder: vi.fn(async () => {}),
@@ -20,6 +21,7 @@ vi.mock('../../backend', () => ({
   checkOpen: () => b.openCheck,
   searchFiles: b.searchFiles,
   searchFilesByMeaning: b.searchFilesByMeaning,
+  findSimilarFiles: b.findSimilarFiles,
   search: b.search,
   answer: async () => ({ status: 'unavailable', reason: 'browser' }),
   openFile: b.openFile,
@@ -69,6 +71,7 @@ beforeEach(async () => {
   b.searchFiles.mockReset().mockImplementation(async () => ok([]))
   b.searchFilesByMeaning.mockReset().mockResolvedValue([])
   b.search.mockReset().mockResolvedValue({ status: 'ok', results: [], tookMs: 1 })
+  b.findSimilarFiles.mockReset()
   b.openFile.mockClear()
   b.revealInFolder.mockClear()
   modeStore.set('files')
@@ -362,5 +365,60 @@ describe('mode switch', () => {
     fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() => expect(b.search).toHaveBeenCalledWith('thermal drift'))
     expect(modeStore.get()).toBe('research')
+  })
+})
+
+describe('similar files', () => {
+  const open = async (o: Partial<FileResult> = {}) => {
+    b.searchFiles.mockResolvedValue(ok([file('notes.pdf', o)], [], 'notes'))
+    render(<Controlled />)
+    typeInto('notes')
+    fireEvent.click(await screen.findByRole('option', { name: /notes\.pdf/ }))
+  }
+  const press = () => fireEvent.click(screen.getByRole('button', { name: 'Find similar files' }))
+
+  it('shows passages to compare, follows a file and comes back, keeping focus in the panel', async () => {
+    b.findSimilarFiles.mockResolvedValue({
+      results: [{ file: file('other.pdf', { confidence: 'weak' }), explanation: 'Similar in meaning to 1 of 2 passages.', pairs: [{ source: { text: 'my words', page: 2 }, target: { text: 'their words', heading: 'Intro' } }] }],
+    })
+    await open()
+    expect(b.findSimilarFiles).not.toHaveBeenCalled() // only when asked
+    const find = screen.getByRole('button', { name: 'Find similar files' })
+    find.focus()
+    press()
+    const other = await screen.findByRole('button', { name: 'other.pdf' })
+    expect(b.findSimilarFiles).toHaveBeenCalledWith(['notes.pdf'])
+    expect(document.activeElement).toBe(find)
+    expect(screen.getByText('Here, page 2')).toBeTruthy()
+    expect(screen.getByText('There, Intro')).toBeTruthy()
+    expect(screen.getByText(/does not mean one supports the other/)).toBeTruthy()
+    other.focus()
+    fireEvent.click(other)
+    const title = screen.getByRole('heading', { name: 'other.pdf' })
+    expect(document.activeElement).toBe(title)
+    fireEvent.click(screen.getByRole('button', { name: 'Back to notes.pdf' }))
+    expect(screen.getByRole('heading', { name: 'notes.pdf' })).toBeTruthy()
+  })
+
+  it.each([
+    [{ results: [], reason: 'no-model' }, /Install it in Settings/],
+    [{ results: [], reason: 'no-text' }, /no passages to compare/],
+    [{ results: [] }, /No similar files found/],
+  ])('explains an empty answer %#', async (answer, text) => {
+    b.findSimilarFiles.mockResolvedValue(answer)
+    await open()
+    press()
+    expect(await screen.findByText(text)).toBeTruthy()
+  })
+
+  it('reports a failure and can be tried again; files without read text do not offer it', async () => {
+    b.findSimilarFiles.mockRejectedValue(new Error('x'))
+    await open()
+    press()
+    expect(await screen.findByText(/could not be searched/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Find similar files' })).toBeTruthy()
+    cleanup()
+    await open({ content: 'listed' })
+    expect(screen.queryByRole('button', { name: 'Find similar files' })).toBeNull()
   })
 })

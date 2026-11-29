@@ -90,7 +90,10 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const weak = useMemo(() => ok?.results.filter((f) => f.confidence !== 'strong') ?? [], [ok])
   const items = useMemo(() => [...strong, ...weak, ...(related ?? [])], [strong, weak, related])
   const index = items.findIndex((f) => f.documentId === selectedId)
-  const selected = items[index] ?? null
+  const current = items[index] ?? null
+  // A similar file opened from the panel, shown until the list selection moves.
+  const [viewing, setViewing] = useState<{ from: string; file: FileResult } | null>(null)
+  const selected = viewing && viewing.from === current?.documentId ? viewing.file : current
 
   useEffect(() => {
     listed.current = items.length > 0
@@ -146,6 +149,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
 
   const closeDetail = () => {
     setSelectedId(null)
+    setViewing(null)
     fieldRef.current?.focus()
   }
   const onRootKeyDown = (e: KeyboardEvent) => {
@@ -174,18 +178,18 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     else if (e.key === 'ArrowUp') pick(index - 1)
     else if (e.key === 'Home') pick(0)
     else if (e.key === 'End') pick(items.length - 1)
-    else if (e.key === 'Enter' && selected) {
+    else if (e.key === 'Enter' && current) {
       e.preventDefault()
-      void (e.ctrlKey ? revealPath(selected.path) : openPath(selected.path))
-    } else if (e.key.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey) && selected && !getSelection()?.toString()) {
+      void (e.ctrlKey ? revealPath(current.path) : openPath(current.path))
+    } else if (e.key.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey) && current && !getSelection()?.toString()) {
       e.preventDefault()
-      void copyPath(selected.path)
+      void copyPath(current.path)
     }
   }
 
   const query = response?.query.trim() ?? '' // the words the shown results answer, not the ones still being typed
   const now = useNow()
-  const row = (f: FileResult) => <FileRow key={f.documentId} file={f} dir={relativeDir(f.path, folderPaths)} now={now} selected={f.documentId === selectedId} onSelect={() => setSelectedId(f.documentId)} />
+  const row = (f: FileResult) => <FileRow key={f.documentId} file={f} dir={relativeDir(f.path, folderPaths)} now={now} selected={f.documentId === selectedId} onSelect={() => (setSelectedId(f.documentId), setViewing(null))} />
   const group = (id: string, label: string, list: FileResult[]) => (
     <div key={id} role="group" aria-labelledby={`${uid}-${id}`}>
       <div className="fs-head label" id={`${uid}-${id}`}>
@@ -271,7 +275,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
         role="listbox"
         aria-label="Files"
         tabIndex={0}
-        aria-activedescendant={selected ? `file-${selected.documentId}` : undefined}
+        aria-activedescendant={current ? `file-${current.documentId}` : undefined}
         onKeyDown={onListKeyDown}
         onFocus={(e) => {
           // Tabbing in selects the first file when the detail docks beside the list; a mouse press or a narrow
@@ -394,7 +398,14 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
         </div>
       </div>
       {selected && layout.docked && <div className="ws-resize" {...layout.handle} />}
-      {selected && <FileDetail file={selected} onClose={closeDetail} />}
+      {selected && (
+        <FileDetail
+          file={selected}
+          onClose={closeDetail}
+          onView={(f) => setViewing({ from: current.documentId, file: f })}
+          back={selected === current ? undefined : { name: current.name, go: () => setViewing(null) }}
+        />
+      )}
     </div>
   )
 }

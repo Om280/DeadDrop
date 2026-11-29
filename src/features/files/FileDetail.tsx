@@ -1,5 +1,5 @@
-import { ArrowUpRight, Copy, FolderOpen, X } from 'lucide-react'
-import { useId } from 'react'
+import { ArrowLeft, ArrowUpRight, Copy, FolderOpen, X } from 'lucide-react'
+import { useEffect, useId, useRef } from 'react'
 import { isDesktop } from '../../backend'
 import type { FileResult } from '../../backend/types'
 import { FileTypeLabel } from '../../components/editorial'
@@ -9,6 +9,7 @@ import { useNow } from '../../lib/useNow'
 import { Highlighted } from '../search/Results'
 import '../preview/PreviewPanel.css'
 import { copyPath, FAMILY_NAME, openBlocker, openPath, reasonLine, revealPath } from './fileSearch'
+import { SimilarFiles } from './SimilarFiles'
 
 const CONTENT_STATE = {
   indexed: 'Text read',
@@ -19,10 +20,16 @@ const CONTENT_STATE = {
 }
 
 /** Detail beside the list. Original-file rendering is not built, so this shows what is known and the file actions. */
-export function FileDetail({ file, onClose }: { file: FileResult; onClose: () => void }) {
+/** `back` returns to the listed file after following one of its similar files. */
+export function FileDetail({ file, onClose, onView, back }: { file: FileResult; onClose: () => void; onView: (f: FileResult) => void; back?: { name: string; go: () => void } }) {
   const now = useNow()
   const whyId = useId()
   const blocker = openBlocker(file.path)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    // Following a similar file (or going back) removes the button that was pressed; keep focus in the panel.
+    if (document.activeElement === document.body) titleRef.current?.focus()
+  }, [file.documentId])
   return (
     <aside className="preview fs-detail" aria-label={`Details of ${file.name}`}>
       <header className="preview-head">
@@ -30,7 +37,9 @@ export function FileDetail({ file, onClose }: { file: FileResult; onClose: () =>
           <FileTypeLabel ext={file.ext} />
         </span>
         <div className="preview-title">
-          <h2>{file.name}</h2>
+          <h2 ref={titleRef} tabIndex={-1}>
+            {file.name}
+          </h2>
         </div>
         <IconButton label="Close details (Esc)" onClick={onClose}>
           <X />
@@ -52,6 +61,14 @@ export function FileDetail({ file, onClose }: { file: FileResult; onClose: () =>
         <p id={whyId} className="fs-why">
           {blocker}
         </p>
+      )}
+
+      {back && (
+        <div className="fs-back">
+          <Button variant="ghost" size="sm" icon={<ArrowLeft />} onClick={back.go}>
+            Back to {back.name}
+          </Button>
+        </div>
       )}
 
       {/* Keyed: each file starts at the top, while the panel stays mounted and does not slide in again. */}
@@ -90,6 +107,7 @@ export function FileDetail({ file, onClose }: { file: FileResult; onClose: () =>
             <dd className="mono selectable meta-path">{file.path}</dd>
           </dl>
         </section>
+        {file.content === 'indexed' && <SimilarFiles file={file} onView={onView} />}
       </div>
     </aside>
   )

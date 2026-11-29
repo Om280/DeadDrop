@@ -92,6 +92,23 @@ export interface FileSearchOk {
   tookMs: number
 }
 
+export interface SimilarFile {
+  file: FileResult
+  explanation: string
+  /** Closest passages, best first. Similar wording or topic only: never evidence that one supports the other. */
+  pairs: { source: SimilarPassage; target: SimilarPassage }[]
+}
+export interface SimilarPassage {
+  text: string
+  page?: number
+  heading?: string
+}
+export interface SimilarFilesResult {
+  results: SimilarFile[]
+  /** Why nothing could be compared: no embedding model, or none of the files has readable text yet. */
+  reason?: 'no-model' | 'no-text'
+}
+
 export type FileSearchResponse = ({ status: 'ok' } & FileSearchOk) | { status: 'unavailable' } | { status: 'error'; message: string }
 
 /** Indexing state as the sidebar shows it. Every variant renders; only real data fills it. */

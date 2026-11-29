@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { openDb, type Db } from '../src/db.ts'
 import { MAX_FILE_BYTES } from '../src/files.ts'
-import { editDistance, relatedFiles, searchFiles } from '../src/filesearch.ts'
+import { editDistance, relatedFiles, searchFiles, similarFiles } from '../src/filesearch.ts'
 import { addFolder, indexAll, removeFolder } from '../src/indexer.ts'
 import { parseQuery } from '../src/query.ts'
 import { search, VectorIndex } from '../src/search.ts'
@@ -345,6 +345,43 @@ describe('no model needed', () => {
     expect(await related('')).toEqual([])
     expect(await relatedFiles(db, { query: 'felines' }, null, new VectorIndex())).toEqual([])
   })
+})
+
+describe('similar files', () => {
+  const embedder: Embedder = {
+    id: 't', dims: 3, strongCosine: 0.9, floor: 0.5,
+    embed: async (texts) => texts.map((t) => (/engine/.test(t) ? Float32Array.of(0, 1, 0) : /kitten/.test(t) ? Float32Array.of(1, 0, 0) : Float32Array.of(0.6, 0, 0.8))),
+  }
+  const long = (s: string) => `${s} `.repeat(12)
+
+  it('finds them by uid with passages to compare, and leaves out what is far behind the best', async () => {
+    const { db } = await library({ 'a.md': `# Pets\n${long('kittens')}`, 'b.md': `# Cats\n${long('kitten care')}`, 'c.md': long('engines'), 'd.md': long('something else'), 'e.zip': 'x' })
+    await indexAll(db, { embedder })
+    const uid = (name: string) => row(db, name)!.uid as string
+    const r = await similarFiles(db, [uid('a.md')], embedder)
+    expect(r.results.map((x) => x.file.name)).toEqual(['b.md']) // d.md is above the floor (0.6) but far from the best
+    expect(r.results[0].file).toMatchObject({ uid: uid('b.md'), reasons: ['semantic'], confidence: 'strong' })
+    expect(r.results[0].pairs[0]).toMatchObject({ source: { heading: 'Pets' }, target: { heading: 'Cats' } })
+    expect(r.results[0].pairs[0].target.text).toContain('kitten care')
+    expect(await similarFiles(db, [uid('e.zip')], embedder)).toEqual({ results: [], reason: 'no-text' })
+    expect(await similarFiles(db, [uid('a.md')], null)).toEqual({ results: [], reason: 'no-model' })
+  })
+
+  it('runs through the service: the newest request cancels the one before, and parameters are checked', async () => {
+    const core = new Core(join(dir, 'similar-core'), embedder, { pool: null })
+    open.push(core)
+    const root = join(dir, 'similar-root')
+    mkdirSync(root)
+    for (let i = 0; i < 600; i++) writeFileSync(join(root, `${i}.txt`), long('kittens'))
+    await core.handle('folders.add', { path: root })
+    await vi.waitFor(() => expect(core.indexState().kind).toBe('ready'), 20000)
+    const { uid } = core.db.prepare('select uid from documents limit 1').get() as { uid: string }
+    const first = core.handle('files.similar', { uids: [uid] }).then(() => 'done', () => 'cancelled')
+    const second = (await core.handle('files.similar', { uids: [uid] })) as { results: unknown[] }
+    expect(await first).toBe('cancelled')
+    expect(second.results).toHaveLength(10)
+    for (const uids of [undefined, [], 'x', ['nope'], [5], Array(49).fill(uid)]) await expect(core.handle('files.similar', { uids })).rejects.toThrow(/Invalid parameter/)
+  }, 30000)
 })
 
 describe('watching through the service', () => {
