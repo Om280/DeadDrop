@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { opendir, stat } from 'node:fs/promises'
-import { basename, extname, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import type { FileFamily } from './types.ts'
 
 const TYPES: Record<string, [FileFamily, string]> = {
@@ -61,35 +61,48 @@ export function globToRegExp(glob: string): RegExp {
 
 /**
  * Walks one folder. Never follows symlinks or junctions, skips hidden and tool directories,
- * and reports unreadable entries instead of silently skipping them.
+ * and reports unreadable entries instead of silently skipping them. Anything at or below a reported
+ * path is unknown, not absent: check `unreadBy(issues)` before treating a missing file as deleted.
  */
 export async function* walk(root: string, exclusions: RegExp[] = [], issues: ScanIssue[] = []): AsyncGenerator<FoundFile> {
   const stack = [root]
   while (stack.length) {
     const dir = stack.pop()!
-    let handle
+    // Opening and reading share one catch: a drive can also drop out partway through a listing.
     try {
-      handle = await opendir(dir)
-    } catch (e) {
-      issues.push({ path: dir, error: (e as NodeJS.ErrnoException).code ?? String(e) })
-      continue
-    }
-    for await (const ent of handle) {
-      const full = join(dir, ent.name)
-      const rel = full.slice(root.length).replace(/\\/g, '/')
-      if (exclusions.some((r) => r.test(rel))) continue
-      if (ent.isSymbolicLink()) continue
-      if (ent.isDirectory()) {
-        if (ent.name.startsWith('.') || SKIP_DIRS.has(ent.name.toLowerCase())) continue
-        stack.push(full)
-      } else if (ent.isFile() && fileType(ent.name) && !ent.name.startsWith('~$')) {
-        try {
-          const s = await stat(full)
-          yield { path: full, name: basename(full), size: s.size, modifiedAt: Math.floor(s.mtimeMs), createdAt: Math.floor(s.birthtimeMs) }
-        } catch (e) {
-          issues.push({ path: full, error: (e as NodeJS.ErrnoException).code ?? String(e) })
+      for await (const ent of await opendir(dir)) {
+        const full = join(dir, ent.name)
+        const rel = full.slice(root.length).replace(/\\/g, '/')
+        if (exclusions.some((r) => r.test(rel))) continue
+        if (ent.isSymbolicLink()) continue
+        if (ent.isDirectory()) {
+          if (ent.name.startsWith('.') || SKIP_DIRS.has(ent.name.toLowerCase())) continue
+          stack.push(full)
+        } else if (ent.isFile() && fileType(ent.name) && !ent.name.startsWith('~$')) {
+          try {
+            const s = await stat(full)
+            yield { path: full, name: basename(full), size: s.size, modifiedAt: Math.floor(s.mtimeMs), createdAt: Math.floor(s.birthtimeMs) }
+          } catch (e) {
+            issues.push({ path: full, error: (e as NodeJS.ErrnoException).code ?? String(e) })
+          }
         }
       }
+    } catch (e) {
+      issues.push({ path: dir, error: (e as NodeJS.ErrnoException).code ?? String(e) })
+    }
+  }
+}
+
+/**
+ * Tests whether a path is covered by a scan issue (it, or a folder above it, could not be read).
+ * Such a path missing from the scan proves nothing about whether the file still exists.
+ */
+export function unreadBy(issues: ScanIssue[]): (path: string) => boolean {
+  const unread = new Set(issues.map((i) => i.path.toLowerCase()))
+  return (path) => {
+    for (let p = path.toLowerCase(); ; p = dirname(p)) {
+      if (unread.has(p)) return true
+      if (dirname(p) === p) return false
     }
   }
 }

@@ -4,7 +4,7 @@ import { chunkSections } from './chunk.ts'
 import { purgeDeleted, toBlob, tx, type Db } from './db.ts'
 import type { ExtractPool } from './pool.ts'
 import { extract, SkipFile } from './extract.ts'
-import { fileType, globToRegExp, hashFile, MAX_FILE_BYTES, walk, type FoundFile, type ScanIssue } from './files.ts'
+import { fileType, globToRegExp, hashFile, MAX_FILE_BYTES, unreadBy, walk, type FoundFile, type ScanIssue } from './files.ts'
 import type { Embedder } from './types.ts'
 
 export interface FolderRow {
@@ -75,7 +75,8 @@ interface DocRow {
 /**
  * Brings the index in line with the disk for every folder: new files are indexed, changed files
  * re-indexed, unchanged files skipped, deleted files removed, and moved files (same hash) re-pointed
- * without re-extracting. Each document commits in its own transaction, so an interrupted run
+ * without re-extracting. A file counts as deleted only when the folder that held it was actually read;
+ * records under an unreachable root, folder or file stay untouched until it can be read again. Each document commits in its own transaction, so an interrupted run
  * resumes cleanly on the next start.
  */
 export async function indexAll(db: Db, opts: { signal?: AbortSignal; onProgress?: (p: Progress) => void; embedder?: Embedder | null; pool?: ExtractPool | null } = {}): Promise<Progress> {
@@ -88,6 +89,7 @@ export async function indexAll(db: Db, opts: { signal?: AbortSignal; onProgress?
   // 1. Scan every folder and plan the work.
   const work: { folderId: number; file: FoundFile; existing?: DocRow }[] = []
   const deleted: DocRow[] = []
+  const scanned: FolderRow[] = []
   for (const f of folders) {
     p.current = f.path
     emit()
@@ -103,7 +105,10 @@ export async function indexAll(db: Db, opts: { signal?: AbortSignal; onProgress?
       if (!d) work.push({ folderId: f.id, file })
       else if (d.size !== file.size || d.modified_at !== file.modifiedAt || d.status === 'pending') work.push({ folderId: f.id, file, existing: d })
     }
-    for (const [key, d] of byPath) if (!found.has(key)) deleted.push(d)
+    const unread = unreadBy(p.issues)
+    for (const [key, d] of byPath) if (!found.has(key) && !unread(d.path)) deleted.push(d)
+    // Only an unreadable root counts as "not scanned"; one locked subfolder must not leave the folder pending forever.
+    if (!unread(f.path)) scanned.push(f)
   }
 
   // 2. Process new and changed files.
@@ -197,7 +202,7 @@ export async function indexAll(db: Db, opts: { signal?: AbortSignal; onProgress?
   if (!opts.signal?.aborted) {
     tx(db, () => {
       for (const d of deleted) db.prepare('delete from documents where id = ?').run(d.id)
-      for (const f of folders) db.prepare('update folders set last_scan_at = ? where id = ?').run(Date.now(), f.id)
+      for (const f of scanned) db.prepare('update folders set last_scan_at = ? where id = ?').run(Date.now(), f.id)
     })
     if (deleted.length) purgeDeleted(db)
   }
