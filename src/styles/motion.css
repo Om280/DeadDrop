@@ -1,0 +1,60 @@
+/*
+ * Motion foundation. Everything that moves uses these tokens (tokens.css), keyframes and the helpers in
+ * motion.ts; components do not define their own keyframes.
+ *
+ *   --dur-1 120ms  hover, press                     fade-in   opacity
+ *   --dur-2 180ms  menus, indicators, rows, tokens  rise-in   opacity + translateY(--shift, 6px)
+ *   --dur-3 240ms  panes, sidebar, focus rule       slide-in  opacity + translateX(--shift-x, 16px)
+ *   --dur-exit     135ms, 0.75x of --dur-2          activity  the one loop: work is really running
+ *   --delay-wait   150ms before a waiting state shows, so quick answers never flash one
+ *   --ease-out     every enter and exit; --ease-in-out only for the activity sweep
+ *
+ * Helpers (motion.ts): enter() fades new rows in, at most 8, 14ms apart; glide() slides an element from where
+ * it was drawn to where it now is, picking up mid-flight; leave() fades a removed element out where it stood;
+ * useIndicator() keeps one travelling marker on the active item of a group.
+ *
+ * Rules: opacity and transform only (small controls may also cross-fade their colour on hover). Motion runs
+ * after the change is applied, so it never delays results, input, actions or focus. Keyboard selection is
+ * instant. Reduced motion: no transforms, no loops, opacity fades of at most 120ms (here and in motion.ts).
+ */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--shift));
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--shift-x));
+  }
+}
+@keyframes activity {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    --shift: 0px !important;
+    --shift-x: 0px !important;
+    animation-duration: 120ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0ms !important;
+  }
+  .progress-indeterminate .progress-value {
+    width: 100%;
+    animation: none !important;
+  }
+}

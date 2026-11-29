@@ -3,6 +3,7 @@
  * Small, stateless pieces; screens compose them. Behaviour (ARIA, keys) lives here once.
  */
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useIndicator } from '../styles/motion'
 import './editorial.css'
 
 /** Page title band: a 2px ink rule, the title in serif, optional metadata on the right. */
@@ -47,6 +48,7 @@ export function SegmentedControl<T extends string>({
   disabled?: (v: T) => boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const thumb = useIndicator('[aria-checked="true"]', value)
   const onKey = (e: KeyboardEvent) => {
     const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
     if (!dir) return
@@ -59,6 +61,7 @@ export function SegmentedControl<T extends string>({
   }
   return (
     <div ref={ref} className="segmented" role="radiogroup" aria-label={label} onKeyDown={onKey}>
+      <span ref={thumb} className="segmented-thumb" aria-hidden="true" />
       {options.map(([v, text]) => (
         <button
           key={v}

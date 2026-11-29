@@ -19,7 +19,7 @@ export function IndexStatus({ state, compact }: { state: IndexState; compact?: b
   if (state.kind === 'running') status = { scan: 'Scanning', extract: 'Reading', embed: 'Embedding' }[state.phase ?? 'extract']
 
   if (compact) {
-    return <span className="index-dot" style={{ background: color }} title={`Index: ${status}`} />
+    return <span className={`index-dot ${state.kind === 'running' ? 'is-live' : ''}`} style={{ background: color }} title={`Index: ${status}`} />
   }
 
   return (
@@ -27,7 +27,7 @@ export function IndexStatus({ state, compact }: { state: IndexState; compact?: b
       <div className="index-head">
         <span className="label">Index</span>
         <span className="index-state">
-          <i className="index-state-dot" style={{ background: color }} aria-hidden="true" />
+          <i className={`index-state-dot ${state.kind === 'running' ? 'is-live' : ''}`} style={{ background: color }} aria-hidden="true" />
           {status}
         </span>
       </div>
@@ -60,9 +60,8 @@ export function IndexStatus({ state, compact }: { state: IndexState; compact?: b
       )}
       {state.kind === 'ready' && (
         <>
-          <p className="index-line">
-            {plural(state.folders, 'folder')} · {plural(state.files, 'file')}
-          </p>
+          <p className="index-figure">{plural(state.files, 'file')}</p>
+          <p className="index-line">in {plural(state.folders, 'folder')}</p>
         </>
       )}
       {state.kind === 'error' && <p className="index-line index-error">{state.message}</p>}

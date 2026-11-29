@@ -7,6 +7,7 @@ import '@fontsource/instrument-serif/400.css'
 import '@fontsource/instrument-serif/400-italic.css'
 import './styles/tokens.css'
 import './styles/base.css'
+import './styles/motion.css'
 import { App } from './app/App'
 
 createRoot(document.getElementById('root')!).render(

@@ -11,13 +11,7 @@
   background: var(--scrim);
 }
 .shortcuts[open] {
-  animation: shortcuts-in var(--dur-2) var(--ease-out);
-}
-@keyframes shortcuts-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
+  animation: rise-in var(--dur-2) var(--ease-out);
 }
 .shortcuts-head {
   display: flex;

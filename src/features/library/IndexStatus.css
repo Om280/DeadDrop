@@ -13,13 +13,25 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: var(--t-micro);
+  font: var(--t-mark);
   color: var(--ink-2);
 }
 .index-state-dot {
   width: 6px;
   height: 6px;
   border-radius: var(--r-pill);
+}
+/* Working: the dot breathes. At rest it is still. */
+.is-live {
+  animation: fade-in 900ms var(--ease-in-out) infinite alternate;
+}
+.index-figure {
+  font: var(--t-heading);
+  font-synthesis: none;
+  color: var(--ink);
+}
+.index-figure + .index-line {
+  margin-top: calc(-1 * var(--space-1));
 }
 .index-line {
   font: var(--text-small);
@@ -34,7 +46,7 @@
   text-align: left;
 }
 .index-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-text-4);
 }
 .index-error {

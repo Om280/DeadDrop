@@ -59,6 +59,7 @@
 
 /* ---------- Segmented control: one line, never wraps ---------- */
 .segmented {
+  position: relative;
   display: inline-flex;
   align-self: flex-start; /* sized by its options, also inside flex columns */
   max-width: 100%;
@@ -69,26 +70,30 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
+/* The active segment is one plane that slides under the labels. */
+.segmented-thumb {
+  position: absolute;
+  background: var(--paper);
+  border-radius: var(--r-1);
+  box-shadow: 0 0 0 1px var(--rule);
+}
 .segmented-item {
+  position: relative;
   flex: none;
   height: 28px;
   padding: 0 var(--space-3);
   border-radius: var(--r-1);
   font: var(--t-small);
+  font-weight: 500; /* every segment, so choosing one never shifts its neighbours */
   color: var(--ink-2);
   white-space: nowrap;
-  transition:
-    background-color var(--dur-1) var(--ease-out),
-    color var(--dur-1) var(--ease-out);
+  transition: color var(--dur-1) var(--ease-out);
 }
 .segmented-item:hover:not(:disabled) {
   color: var(--ink);
 }
 .segmented-item[aria-checked='true'] {
-  background: var(--paper);
   color: var(--ink);
-  font-weight: 500;
-  box-shadow: 0 0 0 1px var(--rule);
 }
 .segmented-item:disabled {
   color: var(--ash);

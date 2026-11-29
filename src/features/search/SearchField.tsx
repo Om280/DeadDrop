@@ -87,7 +87,7 @@ export function SearchField({
   return (
     <div className={`sf sf-${size} ${open ? 'is-open' : ''}`}>
       <div className="sf-box">
-        <Search className="sf-icon" size={size === 'hero' ? 18 : 16} strokeWidth={1.75} aria-hidden="true" />
+        <Search className="sf-icon" size={size === 'hero' ? 20 : 16} strokeWidth={1.5} aria-hidden="true" />
         <input
           ref={inputRef}
           className="sf-input"

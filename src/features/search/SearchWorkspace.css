@@ -1,45 +1,93 @@
 /* ---------- Mode switch ---------- */
 .ws-shell {
-  display: flex;
-  flex-direction: column;
+  position: relative;
   height: 100%;
 }
+/* The folio line: both modes keep its space, so the switch, the headline and the field stay where they are. */
 .ws-modebar {
-  flex: none;
+  position: absolute;
+  z-index: 5; /* over the list; a preview sheet (20) covers it */
+  top: 0;
+  left: var(--margin);
   display: flex;
-  justify-content: flex-start;
-  padding: var(--space-3) var(--space-6) 0 var(--space-4);
+  align-items: center;
+  height: var(--folio);
+}
+.ws-modebar .segmented {
+  align-self: center;
 }
 .ws-body {
-  flex: 1;
-  min-height: 0;
+  height: 100%;
+}
+.ws-list-pane,
+.ws-home {
+  padding-top: var(--folio);
+  container: list / inline-size;
+}
+/* The right edge: the page margin, or wherever the content width ends in a wide window. */
+.ws-list-pane > *,
+.ws-home > * {
+  --margin-end: max(var(--margin), calc(100% - var(--content-max) - var(--margin)));
+}
+
+/* ---------- Headline band: the masthead rule, a serif line standing on the field, a note in the margin ---------- */
+.ws-band {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-8);
+  height: var(--band);
+  margin: 0 var(--margin-end) 0 var(--margin);
+  padding: 0 0 var(--space-3) var(--edge);
+  border-top: 2px solid var(--rule-heavy);
+}
+.ws-headline {
+  min-width: 0;
+  font: var(--t-title);
+  font-synthesis: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-block: 2px; /* room for descenders inside the clip */
+}
+.ws-headline.is-display {
+  font: var(--t-display);
+  letter-spacing: var(--tracking-display);
+  animation: rise-in var(--dur-3) var(--ease-out);
+}
+.ws-band-note {
+  flex: 0 1 34ch;
+  padding-bottom: 6px;
+  font: var(--t-small);
+  color: var(--ash);
+  text-wrap: pretty;
+}
+@container list (max-width: 900px) {
+  .ws-band-note {
+    display: none;
+  }
+}
+.ws-field {
+  flex: none;
+  margin: 0 var(--margin-end) 0 var(--margin);
+  --sf-edge: var(--edge);
 }
 
 /* ---------- Home ---------- */
 .ws-home {
   height: 100%;
   overflow-y: auto;
-  display: flex;
-  justify-content: center;
-  /* The field sits on the upper third, where the eye lands first. */
-  padding: clamp(56px, 13vh, 128px) var(--space-8) var(--space-14);
 }
 .ws-col {
-  width: 100%;
-  max-width: 720px;
   display: flex;
   flex-direction: column;
 }
-.ws-hero {
-  margin-bottom: var(--space-6);
-}
-.ws-hero h1 {
-  font: var(--text-display);
-  letter-spacing: var(--tracking-display);
-}
-.ws-hero p {
-  margin-top: 6px;
-  color: var(--color-text-3);
+.ws-home .ws-block {
+  max-width: 720px;
+  margin-left: calc(var(--margin) + var(--edge) - var(--space-3));
+  margin-right: var(--margin);
 }
 
 .ws-block {
@@ -147,7 +195,7 @@ button.ws-item-main:hover {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-6) var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--margin) var(--space-3) calc(var(--margin) - var(--space-2)); /* the arrow, not its button, stands on the edge */
 }
 .ws-docked .sf {
   max-width: 760px;
@@ -223,11 +271,8 @@ button.ws-item-main:hover {
   width: min(var(--preview-w), 92%);
   box-shadow: var(--shadow-float);
   z-index: 20;
-  animation: sheet-in var(--dur-3) var(--ease-out);
 }
-@keyframes sheet-in {
-  from {
-    transform: translateX(24px);
-    opacity: 0;
-  }
+
+.ws-field .sf-menu {
+  left: var(--sf-edge);
 }

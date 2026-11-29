@@ -1,23 +1,26 @@
-import { FolderPlus, Search, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { searchFiles, searchFilesByMeaning } from '../../backend'
+import { ArrowUpRight, Copy, FolderOpen, FolderPlus, Search, X } from 'lucide-react'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { isDesktop, searchFiles, searchFilesByMeaning } from '../../backend'
 import type { FileFamily, FileFilter, FileResult, FileSearchResponse } from '../../backend/types'
-import { EmptyState } from '../../components/EmptyState'
 import { FileTypeLabel } from '../../components/editorial'
 import { Button, Kbd, Progress } from '../../components/ui'
 import { formatBytes, formatCount, formatDate, splitPath } from '../../lib/format'
 import { useNow } from '../../lib/useNow'
+import { enter, glide, leave, type Box } from '../../styles/motion'
 import { useFolders } from '../library/folders'
 import { addFolderFlow } from '../library/useAddFolder'
 import { Highlighted } from '../search/Results'
 import { FOCUS_SEARCH_EVENT } from '../search/SearchField'
 import { usePreviewLayout } from '../search/usePreviewLayout'
 import { FileDetail } from './FileDetail'
-import { copyPath, DATE_PRESETS, dateFilter, FAMILY_NAME, filterLabel, openPath, reasonLine, relativeDir, revealPath, withManual, type DatePreset } from './fileSearch'
+import { copyPath, DATE_PRESETS, dateFilter, FAMILY_NAME, filterLabel, openBlocker, openPath, reasonLine, relativeDir, revealPath, withManual, type DatePreset } from './fileSearch'
 import './FilesSearch.css'
 
 /** Typing keeps the last listed files up while the meaning search runs, for at most this long once it starts. */
 const HOLD_MS = 600
+/** How each group differs from a plain match, in words and as a mark in the margin: never by colour alone. */
+const GROUP_NOTE = { recent: '', weak: 'Fewer words in common', related: 'Alike in subject' }
+const GROUP_MARK = { recent: '', weak: '○', related: '≈' }
 const clamp = (i: number, n: number) => Math.max(0, Math.min(n - 1, i))
 const tokenKey = (f: FileFilter) => `${f.kind}:${filterLabel(f).text}`
 const focusVisible = (el: Element) => {
@@ -41,6 +44,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const fieldRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const tokensRef = useRef<HTMLUListElement>(null)
+  const filtersRef = useRef<HTMLDivElement>(null)
   const listed = useRef(false)
   const pendingFocus = useRef<string | null | undefined>(undefined)
 
@@ -189,13 +193,66 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     }
   }
 
+  // Motion only, after the change is on screen: rows that were not listed before fade in, filters slide to their
+  // new places and a removed one fades out where it stood.
+  const shown = useRef(new Set<string>())
+  useLayoutEffect(() => {
+    const rows = [...(listRef.current?.querySelectorAll('.fs-row') ?? [])]
+    enter(rows.filter((r) => !shown.current.has(r.id)))
+    shown.current = new Set(rows.map((r) => r.id))
+  }, [items])
+  const placed = useRef(new Map<string, { node: HTMLElement; at: Box }>())
+  useLayoutEffect(() => {
+    const base = filtersRef.current!.getBoundingClientRect()
+    const at = (n: HTMLElement) => ({ x: base.x + n.offsetLeft, y: base.y + n.offsetTop, width: n.offsetWidth, height: n.offsetHeight }) // where it is laid out, whatever is in flight
+    const now = new Map([...(tokensRef.current?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].map((node) => [node.dataset.key!, { node, at: at(node) }]))
+    for (const [k, was] of placed.current) {
+      const is = now.get(k)
+      if (is) glide(is.node, was.at)
+      else leave(was.node, was.at, filtersRef.current!)
+    }
+    placed.current = now
+  }, [keySig])
+
   const query = response?.query.trim() ?? '' // the words the shown results answer, not the ones still being typed
   const now = useNow()
-  const row = (f: FileResult) => <FileRow key={f.documentId} file={f} dir={relativeDir(f.path, folderPaths)} now={now} selected={f.documentId === selectedId} onSelect={() => (setSelectedId(f.documentId), setViewing(null))} />
-  const group = (id: string, label: string, list: FileResult[]) => (
-    <div key={id} role="group" aria-labelledby={`${uid}-${id}`}>
-      <div className="fs-head label" id={`${uid}-${id}`}>
-        {label}
+  const select = useCallback((id: string) => {
+    setSelectedId(id)
+    setViewing(null)
+  }, [setViewing])
+  const words = useMemo(() => (ok?.text ?? '').split(/\s+/).filter((w) => w.length > 1), [ok])
+  const row = (f: FileResult, i: number, list: FileResult[]) => (
+    <FileRow
+      key={f.documentId}
+      file={f}
+      words={words}
+      dir={relativeDir(f.path, folderPaths)}
+      date={formatDate(f.modifiedAt, now)}
+      sameDate={!query && i > 0 && formatDate(list[i - 1].modifiedAt, now) === formatDate(f.modifiedAt, now)}
+      selected={f.documentId === selectedId}
+      onSelect={select}
+    />
+  )
+  const group = (id: 'recent' | 'weak' | 'related', label: string, list: FileResult[]) => (
+    <div key={id} role="group" aria-labelledby={`${uid}-${id}`} aria-describedby={GROUP_NOTE[id] && `${uid}-${id}-note`} className={`fs-group is-${id}`}>
+      <div className="fs-head">
+        <span className="fs-mark" aria-hidden="true">
+          {GROUP_MARK[id]}
+        </span>
+        <span className="fs-head-name" id={`${uid}-${id}`}>
+          {label}
+        </span>
+        {GROUP_NOTE[id] ? (
+          <span className="fs-head-note" id={`${uid}-${id}-note`} aria-hidden="true">
+            {GROUP_NOTE[id]}
+          </span>
+        ) : (
+          <>
+            <span aria-hidden="true">Folder</span>
+            <span aria-hidden="true">Changed</span>
+            <span aria-hidden="true">Size</span>
+          </>
+        )}
       </div>
       {list.map(row)}
     </div>
@@ -210,87 +267,100 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     else announce = ok.truncated ? `Showing the first ${formatCount(n)} files` : `${formatCount(n)} ${n === 1 ? 'file' : 'files'}`
     if (related?.length) announce += ` · ${related.length} related by meaning`
   }
-  const showCount = !!ok && items.length > 0
 
+  // The headline says what happened, in the same place and size of space every time, so the field never moves.
+  let headline = announce
   let body
+  let waiting = false
+  const resting = (!response || !!ok) && !query && tokens.length === 0
   if (!response) {
-    body = (
-      <div className="ws-status">
-        <Progress label="Searching" />
-        <span className="mono">Searching…</span>
-      </div>
-    )
+    body = <Skeleton />
   } else if (response.status === 'unavailable') {
+    headline = 'Search runs in the desktop app'
     body = (
-      <div className="ws-state">
-        <EmptyState title="Search runs in the desktop app">
-          <p>This is the browser preview of the interface. The file index lives in the Rust core, which only runs inside the DeadDrop window.</p>
-        </EmptyState>
+      <div className="fs-note">
+        <p>This is the browser preview of the interface. The file index lives in the Rust core, which only runs inside the DeadDrop window.</p>
       </div>
     )
   } else if (response.status === 'error') {
     body = (
-      <div className="ws-state">
-        <EmptyState title="Search failed">
-          <p className="mono selectable">{response.message}</p>
-        </EmptyState>
+      <div className="fs-note">
+        <p className="mono selectable">{response.message}</p>
       </div>
     )
   } else if (folders.length === 0 && items.length === 0) {
+    headline = 'Nothing is indexed yet'
     body = (
-      <div className="ws-state">
-        <EmptyState
-          title="Nothing is indexed yet"
-          actions={
-            <Button variant="primary" icon={<FolderPlus />} onClick={addFolderFlow}>
-              Add folder
-            </Button>
-          }
-        >
-          <p>Choose a folder and DeadDrop reads what is inside, on this computer only. Nothing is uploaded.</p>
-        </EmptyState>
+      <div className="fs-note">
+        <p>Choose a folder and DeadDrop reads what is inside, on this computer only. Nothing is uploaded.</p>
+        <Button variant="primary" icon={<FolderPlus />} onClick={addFolderFlow}>
+          Add folder
+        </Button>
       </div>
     )
   } else if (items.length === 0 && related === null) {
-    body = (
-      <div className="ws-status">
-        <Progress label="Looking for related files" />
-        <span>Looking for related files…</span>
-      </div>
-    )
+    waiting = true
+    headline = 'Looking for related files…'
+    body = <Skeleton />
   } else if (items.length === 0) {
     const imagesOnly = response.filters.some((f) => f.kind === 'type' && f.value === 'image')
+    headline = query ? `No files match “${query}”` : 'No files found'
     body = (
-      <div className="ws-state">
-        <EmptyState title={query ? `No files match “${query}”` : 'No files found'}>
-          {query && <p>{tokens.length ? 'Try fewer words, or remove a filter.' : 'Try fewer or different words.'}</p>}
-          {!query && tokens.length > 0 && <p>Remove a filter to see more files.</p>}
-          {imagesOnly && <p>Images are searched by name only: DeadDrop cannot read the text inside them yet.</p>}
-        </EmptyState>
+      <div className="fs-note">
+        {query && <p>{tokens.length ? 'Try fewer words, or remove a filter.' : 'Try fewer or different words.'}</p>}
+        {!query && tokens.length > 0 && <p>Remove a filter to see more files.</p>}
+        {imagesOnly && <p>Images are searched by name only: DeadDrop cannot read the text inside them yet.</p>}
       </div>
     )
   } else {
+    if (resting) headline = 'What are you looking for?'
     body = (
-      <div
-        ref={listRef}
-        className="fs-list"
-        role="listbox"
-        aria-label="Files"
-        tabIndex={0}
-        aria-activedescendant={current ? `file-${current.documentId}` : undefined}
-        onKeyDown={onListKeyDown}
-        onFocus={(e) => {
-          // Tabbing in selects the first file when the detail docks beside the list; a mouse press or a narrow
-          // window (where selecting opens an overlay) waits for an arrow key, Enter or a click.
-          if (e.target === e.currentTarget && index < 0 && items[0] && layout.docked && focusVisible(e.currentTarget)) setSelectedId(items[0].documentId)
-        }}
-      >
-        {query ? strong.map(row) : strong.length > 0 && group('recent', 'Recent files', strong)}
-        {weak.length > 0 && group('weak', 'Weaker matches', weak)}
-        {!!related?.length && group('related', 'Related by meaning', related)}
-      </div>
+      <>
+        <div
+          ref={listRef}
+          className={`fs-list ${query ? '' : 'is-contents'}`}
+          role="listbox"
+          aria-label="Files"
+          tabIndex={0}
+          aria-activedescendant={current ? `file-${current.documentId}` : undefined}
+          onKeyDown={onListKeyDown}
+          onFocus={(e) => {
+            // Tabbing in selects the first file when the detail docks beside the list; a mouse press or a narrow
+            // window (where selecting opens an overlay) waits for an arrow key, Enter or a click.
+            if (e.target === e.currentTarget && index < 0 && items[0] && layout.docked && focusVisible(e.currentTarget)) setSelectedId(items[0].documentId)
+          }}
+        >
+          {strong.length > 0 &&
+            (query ? (
+              <div role="presentation" className="fs-found">
+                {strong.map(row)}
+              </div>
+            ) : (
+              group('recent', 'Recent files', strong)
+            ))}
+          {weak.length > 0 && group('weak', 'Weaker matches', weak)}
+          {!!related?.length && group('related', 'Related by meaning', related)}
+        </div>
+        {/* What the keys do while the list has focus. The keys and the detail panel are the accessible route; this is a reminder. */}
+        <div className="fs-keys" aria-hidden="true">
+          <span>
+            <Kbd>↑ ↓</Kbd> Choose
+          </span>
+          <span>
+            <Kbd>Enter</Kbd> Open
+          </span>
+          <span>
+            <Kbd>Ctrl Enter</Kbd> Show in Explorer
+          </span>
+          <span>
+            <Kbd>Ctrl C</Kbd> Copy path
+          </span>
+        </div>
+      </>
     )
   }
+  if (!response) headline = 'What are you looking for?'
+  const display = resting
 
   return (
     <div
@@ -300,10 +370,24 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       onKeyDown={onRootKeyDown}
     >
       <div className="ws-list-pane">
-        <div className="ws-docked">
-          <div className="sf sf-docked">
+        <header className="ws-band">
+          {(!response || waiting) && <Progress label={waiting ? 'Looking for related files' : 'Searching'} />}
+          <h1 key={String(display)} className={`ws-headline ${display ? 'is-display' : ''}`} title={display ? undefined : headline}>
+            {headline}
+          </h1>
+          {resting ? (
+            <p className="ws-band-note">A type, a date or a folder in your words becomes a filter. Quote a phrase to match it exactly.</p>
+          ) : (
+            ok && items.length > 0 && <p className="fs-took">{Math.max(1, Math.round(ok.tookMs))} ms</p>
+          )}
+        </header>
+        <div role="status" className="sr-only">
+          {announce}
+        </div>
+        <div className="ws-field">
+          <div className="sf">
             <div className="sf-box">
-              <Search className="sf-icon" size={16} strokeWidth={1.75} aria-hidden="true" />
+              <Search className="sf-icon" size={20} strokeWidth={1.5} aria-hidden="true" />
               <input
                 ref={fieldRef}
                 className="sf-input"
@@ -325,7 +409,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
                     fieldRef.current?.focus()
                   }}
                 >
-                  <X size={14} strokeWidth={2} aria-hidden="true" />
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               ) : (
                 <Kbd>Ctrl K</Kbd>
@@ -333,7 +417,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
             </div>
           </div>
         </div>
-        <div className="fs-filters">
+        <div ref={filtersRef} className="fs-filters">
           <label className="fs-select">
             <span>Type</span>
             <select value={typeValue} onChange={(e) => setKind('type', e.target.value ? { kind: 'type', value: e.target.value as FileFamily } : null)}>
@@ -392,12 +476,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
             </ul>
           )}
         </div>
-        <div className="ws-list-scroll">
-          <div role="status" className={`ws-summary fs-count ${showCount ? '' : 'sr-only'}`}>
-            {announce}
-          </div>
-          {body}
-        </div>
+        <div className="ws-list-scroll">{body}</div>
       </div>
       {selected && layout.docked && <div className="ws-resize" {...layout.handle} />}
       {selected && (
@@ -412,33 +491,98 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   )
 }
 
-function FileRow({ file, dir, selected, now, onSelect }: { file: FileResult; dir: string; selected: boolean; now: number; onSelect: () => void }) {
+/** Drawn only while nothing is listed, and only once the wait is noticeable (CSS delay). */
+function Skeleton() {
+  return (
+    <div className="fs-skeleton" aria-hidden="true">
+      {[62, 48, 70, 40].map((w) => (
+        <div key={w}>
+          <i />
+          <i style={{ width: `${w}%` }} />
+          <i style={{ width: `${w / 2}%` }} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** The searched words, marked where they occur in a name. */
+function MarkedName({ name, words }: { name: string; words: string[] }) {
+  const hit = words.length > 0 && new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi')
+  return <span className="fs-name">{hit ? name.split(hit).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part)) : name}</span>
+}
+
+const FileRow = memo(function FileRow({
+  file,
+  words,
+  dir,
+  date,
+  sameDate,
+  selected,
+  onSelect,
+}: {
+  file: FileResult
+  words: string[]
+  dir: string
+  date: string
+  sameDate: boolean
+  selected: boolean
+  onSelect: (id: string) => void
+}) {
+  const [over, setOver] = useState(false)
   // Found by meaning alone: the group heading already says so.
   const reason = file.reasons.length === 1 && file.reasons[0] === 'semantic' ? '' : reasonLine(file)
   return (
-    <div id={`file-${file.documentId}`} role="option" aria-selected={selected} className={`fs-row ${selected ? 'is-selected' : ''} ${file.confidence === 'weak' ? 'is-weak' : ''}`} onClick={onSelect}>
+    <div
+      id={`file-${file.documentId}`}
+      role="option"
+      aria-selected={selected}
+      className={`fs-row ${selected ? 'is-selected' : ''} ${over ? 'is-over' : ''} ${file.confidence === 'weak' ? 'is-weak' : ''}`}
+      onClick={() => onSelect(file.documentId)}
+      onPointerEnter={() => setOver(true)}
+      onPointerLeave={() => setOver(false)}
+    >
       <span className="fs-type" aria-hidden="true">
         <FileTypeLabel ext={file.ext} />
       </span>
-      <div className="fs-body">
-        <div className="fs-title">
-          <span className="fs-name">{file.name}</span>
-          <span className="fs-meta mono">
-            {formatDate(file.modifiedAt, now)} · {formatBytes(file.sizeBytes)}
-          </span>
-        </div>
-        <div className="fs-sub">
-          <span className="fs-path mono" title={file.path}>
-            {dir}
-          </span>
-          {reason && <span className="fs-reason">{reason}</span>}
-        </div>
-        {file.snippet && (
-          <p className="fs-snippet">
-            <Highlighted passage={file.snippet} />
-          </p>
-        )}
-      </div>
+      <MarkedName name={file.name} words={words} />
+      <span className="fs-path mono" title={file.path}>
+        {dir}
+      </span>
+      <span className="fs-meta mono">
+        <span className={sameDate ? 'is-same' : undefined}>{date}</span> <span>{formatBytes(file.sizeBytes)}</span>
+      </span>
+      {reason && (
+        <span className="fs-reason">
+          {reason.split(' · ').map((r) => (
+            <span key={r}>{r}</span>
+          ))}
+        </span>
+      )}
+      {file.snippet && (
+        <p className="fs-snippet">
+          <Highlighted passage={file.snippet} />
+        </p>
+      )}
+      {(over || selected) && <RowActions path={file.path} />}
     </div>
+  )
+})
+
+/** Pointer shortcuts for what Enter, Ctrl+Enter and Ctrl+C do: not in the tab order, and pressing one leaves focus and selection alone. */
+function RowActions({ path }: { path: string }) {
+  const blocker = openBlocker(path)
+  return (
+    <span className="fs-acts" aria-hidden="true" onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()}>
+      <button type="button" tabIndex={-1} title={blocker ?? 'Open (Enter)'} disabled={!!blocker} onClick={() => void openPath(path)}>
+        <ArrowUpRight />
+      </button>
+      <button type="button" tabIndex={-1} title="Show in Explorer (Ctrl Enter)" disabled={!isDesktop} onClick={() => void revealPath(path)}>
+        <FolderOpen />
+      </button>
+      <button type="button" tabIndex={-1} title="Copy path (Ctrl C)" onClick={() => void copyPath(path)}>
+        <Copy />
+      </button>
+    </span>
   )
 }

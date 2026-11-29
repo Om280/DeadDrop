@@ -18,13 +18,7 @@
   background: var(--color-bg-2);
   box-shadow: var(--shadow-overlay);
   pointer-events: auto;
-  animation: toast-in var(--dur-3) var(--ease-out);
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
+  animation: rise-in var(--dur-3) var(--ease-out);
 }
 .toast-dot {
   flex: none;

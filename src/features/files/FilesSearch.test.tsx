@@ -332,6 +332,79 @@ describe('Files mode', () => {
   })
 })
 
+describe('rows', () => {
+  it('offers pointer actions on the row in hand, outside the tab order and the accessible tree', async () => {
+    b.searchFiles.mockImplementation(async () => ok([file('one.pdf'), file('two.pdf')]))
+    render(<Controlled />)
+    typeInto('o')
+    const row = await screen.findByRole('option', { name: /two\.pdf/ })
+    expect(row.querySelector('button')).toBeNull()
+    fireEvent.pointerEnter(row)
+    const acts = [...row.querySelectorAll('button')]
+    expect(acts.map((a) => a.title)).toEqual(['Open (Enter)', 'Show in Explorer (Ctrl Enter)', 'Copy path (Ctrl C)'])
+    expect(acts.every((a) => a.tabIndex === -1 && a.closest('[aria-hidden="true"]'))).toBe(true)
+    expect(row.textContent).not.toContain('Open')
+    expect(fireEvent.mouseDown(acts[0])).toBe(false) // focus stays where it was
+    fireEvent.click(acts[0])
+    await waitFor(() => expect(b.openFile).toHaveBeenCalledWith('C:\\docs\\two.pdf'))
+    expect(row.getAttribute('aria-selected')).toBe('false')
+    fireEvent.pointerLeave(row)
+    expect(row.querySelector('button')).toBeNull()
+  })
+
+  it('applies the open policy to the row action', async () => {
+    b.openCheck = { ok: false, reason: 'Files of this type are not opened from here' }
+    b.searchFiles.mockImplementation(async () => ok([file('run.exe')]))
+    render(<Controlled />)
+    typeInto('run')
+    const row = await screen.findByRole('option', { name: /run\.exe/ })
+    fireEvent.pointerEnter(row)
+    const open = row.querySelector('button')!
+    expect(open.disabled).toBe(true)
+    expect(open.title).toBe('Files of this type are not opened from here')
+  })
+
+  it('marks the searched words in a name and says a repeated date once, keeping it for screen readers', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('budget.pdf'), file('budget-2.pdf')], [], p.query))
+    render(<Controlled />)
+    const second = await screen.findByRole('option', { name: /budget-2/ })
+    expect(second.querySelector('.is-same')!.textContent).toBeTruthy()
+    typeInto('budg')
+    await waitFor(() => expect(screen.getAllByText('Budg', { exact: false, selector: 'mark' })).toHaveLength(2))
+    expect(screen.getByRole('option', { name: /budget-2\.pdf/ }).querySelector('.is-same')).toBeNull()
+  })
+
+  it('moves in only rows that were not listed, and at most 8', async () => {
+    const animate = vi.fn(() => ({}) as Animation)
+    const moved = () => animate.mock.instances.map((e) => (e as unknown as Element).id).filter((id) => id.startsWith('file-'))
+    Element.prototype.animate = animate as unknown as typeof Element.prototype.animate
+    try {
+      b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok(p.query ? [file('f0'), file('new')] : Array.from({ length: 12 }, (_, i) => file(`f${i}`))))
+      render(<Controlled />)
+      await screen.findByText('f0')
+      expect(moved()).toHaveLength(8)
+      animate.mockClear()
+      typeInto('new')
+      await screen.findByText('new')
+      expect(moved()).toEqual(['file-new'])
+    } finally {
+      delete (Element.prototype as Partial<Element>).animate
+    }
+  })
+
+  it('says what happened in one headline and keeps the status region in place', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok(p.query === 'zzz' ? [] : [file('a.pdf')]))
+    render(<Controlled />)
+    const status = screen.getByRole('status')
+    expect(await screen.findByRole('heading', { level: 1, name: 'What are you looking for?' })).toBeTruthy()
+    typeInto('a')
+    expect(await screen.findByRole('heading', { level: 1, name: '1 file' })).toBeTruthy()
+    typeInto('zzz')
+    expect(await screen.findByRole('heading', { level: 1, name: 'No files match “zzz”' })).toBeTruthy()
+    expect(screen.getByRole('status')).toBe(status)
+  })
+})
+
 describe('helpers', () => {
   it('words filters and reasons for people', () => {
     expect(filterLabel({ kind: 'ext', value: 'py' }).text).toBe('.py')

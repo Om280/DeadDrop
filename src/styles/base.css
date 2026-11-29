@@ -170,6 +170,9 @@ table {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
   }
+  .sf-box:focus-within {
+    outline: 2px solid Highlight;
+  }
   /* Highlighted search terms remove their background, which left MarkText on Canvas: invisible. */
   mark {
     forced-color-adjust: none;
@@ -177,17 +180,8 @@ table {
     color: MarkText;
   }
   .progress-value,
+  .index-dot,
   .index-state-dot {
     background: CanvasText !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0ms !important;
   }
 }

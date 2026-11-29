@@ -2,25 +2,25 @@
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   height: 100%;
-  transition: grid-template-columns var(--dur-3) var(--ease-out);
+  background: var(--surface); /* the sidebar's plane lies under everything */
 }
 .app.is-collapsed {
   grid-template-columns: var(--sidebar-rail) minmax(0, 1fr);
 }
 
+/* The content plane. Its shadow is the same colour as itself: it only keeps the right edge covered while the plane slides. */
 .main {
+  z-index: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  background: var(--bg);
+  border-left: 1px solid var(--rule);
+  box-shadow: var(--sidebar-w) 0 0 var(--bg);
 }
 .view {
   flex: 1;
   min-height: 0;
-  animation: view-in var(--dur-2) var(--ease-out);
-}
-@keyframes view-in {
-  from {
-    opacity: 0;
-  }
+  animation: fade-in var(--dur-2) var(--ease-out);
 }

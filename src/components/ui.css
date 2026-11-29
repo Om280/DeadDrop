@@ -186,15 +186,7 @@
 }
 .progress-indeterminate .progress-value {
   width: 30%;
-  animation: progress-sweep 1.4s var(--ease-in-out) infinite;
-}
-@keyframes progress-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(340%);
-  }
+  animation: activity 1.4s var(--ease-in-out) infinite;
 }
 
 /* ---------- Section label ---------- */

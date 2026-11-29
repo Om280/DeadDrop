@@ -5,13 +5,7 @@
   min-width: 0;
   background: var(--color-bg-1);
   border-left: 1px solid var(--color-line-1);
-  animation: preview-in var(--dur-3) var(--ease-out);
-}
-@keyframes preview-in {
-  from {
-    opacity: 0;
-    transform: translateX(12px);
-  }
+  animation: slide-in var(--dur-3) var(--ease-out);
 }
 
 .preview-head {

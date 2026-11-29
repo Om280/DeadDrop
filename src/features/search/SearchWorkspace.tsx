@@ -176,15 +176,17 @@ function SearchHome({ input, setInput, run }: { input: string; setInput: (v: str
   return (
     <div className="ws-home">
       <div className="ws-col">
-        <header className="ws-hero">
-          <h1>What do you remember?</h1>
-          <p>
+        <header className="ws-band">
+          <h1 className="ws-headline is-display">What do you remember?</h1>
+          <p className="ws-band-note">
             {folders.length
               ? 'Describe a file the way you would to a friend: a topic, a phrase, what it looked like.'
               : 'Add a folder first. DeadDrop only searches what you choose to index.'}
           </p>
         </header>
-        <SearchField size="hero" value={input} onChange={setInput} onSubmit={run} autoFocus />
+        <div className="ws-field">
+          <SearchField size="hero" value={input} onChange={setInput} onSubmit={run} autoFocus />
+        </div>
 
         {history.length > 0 && (
           <section className="ws-block" aria-label="Recent searches">
