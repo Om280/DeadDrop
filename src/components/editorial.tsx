@@ -6,23 +6,25 @@ import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { useIndicator } from '../styles/motion'
 import './editorial.css'
 
-/** Page title band: a 2px ink rule, the title in serif, optional metadata on the right. */
-export function Masthead({ title, meta, children }: { title: ReactNode; meta?: ReactNode; children?: ReactNode }) {
+/** Page title band, as in Search: the folio line, a 2px ink rule, the title in serif, a note in the margin. */
+export function Masthead({ title, folio, note }: { title: ReactNode; folio?: ReactNode; note?: ReactNode }) {
   return (
-    <header className="masthead">
-      <h1 className="masthead-title">{title}</h1>
-      {meta && <div className="masthead-meta">{meta}</div>}
-      {children}
-    </header>
+    <>
+      <div className="page-folio">{folio}</div>
+      <header className="masthead">
+        <h1 className="masthead-title">{title}</h1>
+        {note && <p className="masthead-note">{note}</p>}
+      </header>
+    </>
   )
 }
 
 /** A scrolling page on the 12-column grid, with the masthead on top. */
-export function Page({ title, meta, children, className }: { title?: ReactNode; meta?: ReactNode; children: ReactNode; className?: string }) {
+export function Page({ title, folio, note, children, className }: { title?: ReactNode; folio?: ReactNode; note?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={`page ${className ?? ''}`}>
       <div className="page-inner">
-        {title && <Masthead title={title} meta={meta} />}
+        {title && <Masthead title={title} folio={folio} note={note} />}
         {children}
       </div>
     </div>

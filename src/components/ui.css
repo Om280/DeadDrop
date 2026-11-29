@@ -184,6 +184,9 @@
 .progress-red .progress-value {
   background: var(--error);
 }
+.progress-indeterminate {
+  height: 1px;
+}
 .progress-indeterminate .progress-value {
   width: 30%;
   animation: activity 1.4s var(--ease-in-out) infinite;

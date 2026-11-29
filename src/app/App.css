@@ -8,7 +8,8 @@
   grid-template-columns: var(--sidebar-rail) minmax(0, 1fr);
 }
 
-/* The content plane. Its shadow is the same colour as itself: it only keeps the right edge covered while the plane slides. */
+/* The content plane. Its shadow is the same colour as itself: it only keeps the right edge covered while the plane
+   slides; the preview panel does the same, and full-width result planes grow instead (.is-sliding). */
 .main {
   z-index: 1;
   display: flex;
@@ -18,6 +19,11 @@
   background: var(--bg);
   border-left: 1px solid var(--rule);
   box-shadow: var(--sidebar-w) 0 0 var(--bg);
+}
+.main.is-sliding .ws-results:not(.has-preview) .ws-list-scroll,
+.main.is-sliding .ws-results:not(.has-preview) :is(.fs-found, .fs-group, .fs-note, .fs-list.is-contents) {
+  margin-right: calc(-1 * var(--sidebar-w));
+  padding-right: var(--sidebar-w);
 }
 .view {
   flex: 1;

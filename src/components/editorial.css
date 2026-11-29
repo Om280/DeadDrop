@@ -6,26 +6,42 @@
 }
 .page-inner {
   max-width: var(--content-max);
-  margin: 0 auto;
+}
+/* The same heights as Search, so the rule and the headline stay where they are from page to page. */
+.page-folio {
+  display: flex;
+  align-items: center;
+  height: var(--folio);
+}
+.page-folio .segmented {
+  align-self: center;
 }
 .masthead {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-6);
-  padding: var(--space-6) 0 var(--space-8);
+  gap: var(--space-8);
+  height: var(--band);
+  padding: 0 0 var(--space-3) var(--edge);
   border-top: 2px solid var(--rule-heavy);
-  margin-top: var(--space-8);
 }
 .masthead-title {
-  font: var(--t-title);
+  padding-block: 2px;
+  font: var(--t-display);
+  letter-spacing: var(--tracking-display);
   font-synthesis: none;
 }
-.masthead-meta {
-  font: var(--t-micro);
-  font-variant-numeric: tabular-nums;
+@media (max-height: 799px) {
+  .masthead {
+    padding-bottom: var(--space-2);
+  }
+}
+.masthead-note {
+  flex: 0 1 34ch;
+  padding-bottom: 6px;
+  font: var(--t-small);
   color: var(--ash);
-  white-space: nowrap;
+  text-wrap: pretty;
 }
 
 /* The 12-column grid. Children place themselves with .span-N or grid-column. */
@@ -237,6 +253,18 @@
 }
 button.chip {
   transition: transform var(--dur-1) var(--ease-out);
+}
+@media (forced-colors: active) {
+  .chip {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  button.chip:focus-visible {
+    outline: 2px solid Highlight;
+  }
+  .source {
+    border-left-color: Canvas;
+  }
 }
 button.chip:hover {
   text-decoration: underline 1px;

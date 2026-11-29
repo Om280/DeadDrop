@@ -1,7 +1,11 @@
 import type { Answer, Citation, GroundedAnswer, Statement } from '../../backend/types'
+import { Chip, SourceList } from '../../components/editorial'
 import { Progress } from '../../components/ui'
 import { coverageLine, repeatedInClaims } from './answerText'
 import './AnswerPanel.css'
+
+/** How far the passages cover the question, as three steps. Beside the sentence that says it, never instead of it. */
+const COVERAGE_MARK: Record<Answer['coverage'], string> = { sufficient: '●●●', partial: '●●○', insufficient: '●○○' }
 
 function Cites({ cites, citations, onCite }: { cites: number[]; citations: Citation[]; onCite: (c: Citation) => void }) {
   return (
@@ -11,7 +15,7 @@ function Cites({ cites, citations, onCite }: { cites: number[]; citations: Citat
         if (!c) return null
         const where = c.page != null ? `p. ${c.page}` : c.heading ?? ''
         return (
-          <button key={n} className="cite mono" onClick={() => onCite(c)} title={`${c.name}${where ? ` · ${where}` : ''}`} aria-label={`Source ${n}: ${c.name}${where ? `, ${where}` : ''}`}>
+          <button key={n} className="citation" onClick={() => onCite(c)} title={`${c.name}${where ? ` · ${where}` : ''}`} aria-label={`Source ${n}: ${c.name}${where ? `, ${where}` : ''}`}>
             {n}
           </button>
         )
@@ -25,7 +29,7 @@ function Line({ s, citations, onCite }: { s: Statement; citations: Citation[]; o
     <p className={`ans-line is-${s.kind}`}>
       <span className="ans-text selectable">{s.text}</span>
       <Cites cites={s.cites} citations={citations} onCite={onCite} />
-      {s.kind === 'unsupported' && <span className="ans-flag mono">no supporting evidence found</span>}
+      {s.kind === 'unsupported' && <span className="ans-flag">no supporting evidence found</span>}
     </p>
   )
 }
@@ -63,12 +67,10 @@ export function AnswerPanel({
     return (
       <section className="ans" aria-busy="true" aria-label="Answer">
         <div className="ans-head">
-          <h2 className="label">Answer</h2>
-          <span className="mono ans-meta">Reading the best passages…</span>
+          <h2>Answer</h2>
+          <span className="ans-meta">Reading the best passages…</span>
         </div>
-        <div className="ans-wait">
-          <Progress label="Preparing the answer" />
-        </div>
+        <Progress label="Preparing the answer" />
       </section>
     )
   }
@@ -78,77 +80,74 @@ export function AnswerPanel({
   return (
     <section className={`ans is-${answer.coverage}`} aria-label="Answer">
       <div className="ans-head">
-        <h2 className="label">Answer</h2>
-        <span className="mono ans-meta">
+        <span className="ans-coverage" aria-hidden="true">
+          {COVERAGE_MARK[answer.coverage]}
+        </span>
+        <h2>Answer</h2>
+        <span className="ans-meta">
           {coverageLine(answer, used || answer.citations.length)} · {answer.tookMs} ms
         </span>
       </div>
 
-      {answer.coverage !== 'insufficient' && generated}
+      <div className="ans-body">
+        {answer.coverage !== 'insufficient' && generated}
 
-      {answer.synthesis && (
-        <div className="ans-block">
-          <h3 className="ans-sub">
-            Synthesis <span className="mono">{answer.synthesis.model} · check the numbered sources</span>
-          </h3>
-          <div className="ans-synth">
-            {answer.synthesis.statements.map((s, i) => (
-              <Line key={i} s={s} citations={answer.citations} onCite={onCite} />
-            ))}
+        {answer.synthesis && (
+          <div className="ans-block">
+            <h3 className="ans-sub">
+              Synthesis <span>{answer.synthesis.model} · check the numbered sources</span>
+            </h3>
+            <div className="ans-synth">
+              {answer.synthesis.statements.map((s, i) => (
+                <Line key={i} s={s} citations={answer.citations} onCite={onCite} />
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {extract.length > 0 && (
-        <div className="ans-block">
-          <h3 className="ans-sub">
-            What your files say, word for word <span className="mono">quoted, not rewritten</span>
-          </h3>
-          <div className="ans-quotes">
-            {extract.map((s, i) => (
-              <Line key={i} s={s} citations={answer.citations} onCite={onCite} />
-            ))}
+        {extract.length > 0 && (
+          <div className="ans-block">
+            <h3 className="ans-sub">
+              What your files say, word for word <span>quoted, not rewritten</span>
+            </h3>
+            <div className="ans-quotes">
+              {extract.map((s, i) => (
+                <Line key={i} s={s} citations={answer.citations} onCite={onCite} />
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {answer.note && <p className="ans-note">{answer.note}</p>}
+        {answer.note && <p className="ans-note">{answer.note}</p>}
+      </div>
 
-      {answer.concepts.length > 0 && (
-        <div className="ans-row">
-          <h3 className="ans-sub">Concepts</h3>
-          <ul className="ans-concepts">
-            {answer.concepts.map((c) => (
-              <li key={c.label}>
-                <button className="concept" onClick={() => onConcept(c.label)} title={`Search for “${c.label}” · in ${c.cites.length} of the sources`}>
-                  <i style={{ opacity: 0.35 + 0.65 * c.weight }} aria-hidden="true" />
-                  {c.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* Marginalia: beside the answer when there is room, under it when there is not. */}
+      <div className="ans-margin">
+        {answer.concepts.length > 0 && (
+          <div>
+            <h3>Concepts</h3>
+            <ul className="ans-concepts">
+              {answer.concepts.map((c) => (
+                <li key={c.label}>
+                  <Chip onClick={() => onConcept(c.label)} title={`Search for “${c.label}” · in ${c.cites.length} of the sources`}>
+                    {c.label}
+                  </Chip>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
-      {answer.citations.length > 0 && (
-        <div className="ans-row">
-          <h3 className="ans-sub">Sources</h3>
-          <ol className="ans-sources">
-            {answer.citations.map((c) => (
-              <li key={c.n}>
-                <button onClick={() => onCite(c)}>
-                  <span className="mono ans-n">{c.n}</span>
-                  <span className="ans-src">{c.name}</span>
-                  <span className="mono ans-where">
-                    {c.page != null ? `p. ${c.page}` : c.heading ?? ''}
-                    {c.source === 'ocr' ? ' · OCR' : ''}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+        {answer.citations.length > 0 && (
+          <div>
+            <h3>Sources</h3>
+            <SourceList
+              sources={answer.citations.map((c) => ({ n: c.n, name: c.name, where: [c.page != null ? `p. ${c.page}` : c.heading, c.source === 'ocr' && 'OCR'].filter(Boolean).join(' · ') }))}
+              onOpen={(s) => onCite(answer.citations.find((c) => c.n === s.n)!)}
+            />
+          </div>
+        )}
+      </div>
     </section>
   )
 }

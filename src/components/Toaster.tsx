@@ -1,6 +1,9 @@
+import { Check, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { DUR, useLeave } from '../styles/motion'
+import { IconButton } from './ui'
 import './Toaster.css'
-import { dismiss, listeners, toasts } from './toastStore'
+import { dismiss, listeners, toasts, type Toast } from './toastStore'
 
 export function Toaster() {
   const [list, setList] = useState(toasts)
@@ -13,17 +16,24 @@ export function Toaster() {
   return (
     <ol className="toaster" aria-live="polite">
       {list.map((t) => (
-        <li key={t.id} className={`toast toast-${t.tone}`}>
-          <span className="toast-dot" aria-hidden="true" />
-          <div className="toast-text">
-            <p className="toast-title">{t.title}</p>
-            {t.body && <p className="toast-body">{t.body}</p>}
-          </div>
-          <button className="toast-close" onClick={() => dismiss(t.id)} aria-label="Dismiss">
-            ×
-          </button>
-        </li>
+        <ToastItem key={t.id} t={t} />
       ))}
     </ol>
+  )
+}
+
+function ToastItem({ t }: { t: Toast }) {
+  const ref = useLeave<HTMLLIElement>('translateY(6px)', DUR.base)
+  return (
+    <li ref={ref} className={`toast toast-${t.tone}`}>
+      {t.tone === 'ok' ? <Check className="toast-mark" aria-hidden="true" /> : <TriangleAlert className="toast-mark" aria-hidden="true" />}
+      <div className="toast-text">
+        <p className="toast-title">{t.title}</p>
+        {t.body && <p className="toast-body">{t.body}</p>}
+      </div>
+      <IconButton label="Dismiss" onClick={() => dismiss(t.id)}>
+        <X />
+      </IconButton>
+    </li>
   )
 }

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Copy, FolderOpen, FolderPlus, Search, X } from 'lucide-react'
+import { ArrowUpRight, Check, Copy, FolderOpen, FolderPlus, Search, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { isDesktop, searchFiles, searchFilesByMeaning } from '../../backend'
 import type { FileFamily, FileFilter, FileResult, FileSearchResponse } from '../../backend/types'
@@ -14,6 +14,7 @@ import { FOCUS_SEARCH_EVENT } from '../search/SearchField'
 import { usePreviewLayout } from '../search/usePreviewLayout'
 import { FileDetail } from './FileDetail'
 import { copyPath, DATE_PRESETS, dateFilter, FAMILY_NAME, filterLabel, openBlocker, openPath, reasonLine, relativeDir, revealPath, withManual, type DatePreset } from './fileSearch'
+import { useCopied } from './useCopied'
 import './FilesSearch.css'
 
 /** Typing keeps the last listed files up while the meaning search runs, for at most this long once it starts. */
@@ -419,9 +420,9 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
         </div>
         <div ref={filtersRef} className="fs-filters">
           <label className="fs-select">
-            <span>Type</span>
+            <span className="sr-only">Type</span>
             <select value={typeValue} onChange={(e) => setKind('type', e.target.value ? { kind: 'type', value: e.target.value as FileFamily } : null)}>
-              <option value="">Any</option>
+              <option value="">Any type</option>
               {Object.entries(FAMILY_NAME).map(([k, name]) => (
                 <option key={k} value={k}>
                   {name}
@@ -430,7 +431,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
             </select>
           </label>
           <label className="fs-select">
-            <span>Date</span>
+            <span className="sr-only">Date</span>
             <select
               value={dateValue}
               onChange={(e) => {
@@ -450,7 +451,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
             </select>
           </label>
           <label className="fs-select">
-            <span>Folder</span>
+            <span className="sr-only">Folder</span>
             <select value={folderValue} onChange={(e) => setKind('folder', e.target.value ? { kind: 'folder', value: e.target.value } : null)}>
               <option value="">All folders</option>
               {folderOptions.map((p) => (
@@ -466,7 +467,9 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
                 const { text, title } = filterLabel(f)
                 return (
                   <li key={keys[i]} data-key={keys[i]} className="fs-token" title={title}>
-                    <span>{text}</span>
+                    <span>
+                      <bdi dir="ltr">{text}</bdi>
+                    </span>
                     <button type="button" aria-label={`Remove filter ${text}`} onClick={() => onRemoveClick(f)}>
                       <X size={12} aria-hidden="true" />
                     </button>
@@ -492,7 +495,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
 }
 
 /** Drawn only while nothing is listed, and only once the wait is noticeable (CSS delay). */
-function Skeleton() {
+export function Skeleton() {
   return (
     <div className="fs-skeleton" aria-hidden="true">
       {[62, 48, 70, 40].map((w) => (
@@ -547,7 +550,7 @@ const FileRow = memo(function FileRow({
       </span>
       <MarkedName name={file.name} words={words} />
       <span className="fs-path mono" title={file.path}>
-        {dir}
+        <bdi dir="ltr">{dir}</bdi>
       </span>
       <span className="fs-meta mono">
         <span className={sameDate ? 'is-same' : undefined}>{date}</span> <span>{formatBytes(file.sizeBytes)}</span>
@@ -572,6 +575,7 @@ const FileRow = memo(function FileRow({
 /** Pointer shortcuts for what Enter, Ctrl+Enter and Ctrl+C do: not in the tab order, and pressing one leaves focus and selection alone. */
 function RowActions({ path }: { path: string }) {
   const blocker = openBlocker(path)
+  const [copied, copy] = useCopied(path)
   return (
     <span className="fs-acts" aria-hidden="true" onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()}>
       <button type="button" tabIndex={-1} title={blocker ?? 'Open (Enter)'} disabled={!!blocker} onClick={() => void openPath(path)}>
@@ -580,8 +584,8 @@ function RowActions({ path }: { path: string }) {
       <button type="button" tabIndex={-1} title="Show in Explorer (Ctrl Enter)" disabled={!isDesktop} onClick={() => void revealPath(path)}>
         <FolderOpen />
       </button>
-      <button type="button" tabIndex={-1} title="Copy path (Ctrl C)" onClick={() => void copyPath(path)}>
-        <Copy />
+      <button type="button" tabIndex={-1} title="Copy path (Ctrl C)" onClick={() => void copy()}>
+        {copied ? <Check /> : <Copy />}
       </button>
     </span>
   )

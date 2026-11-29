@@ -108,4 +108,14 @@ describe('GeneratedAnswer', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Explain simply' }))
     await waitFor(() => expect(rpc.calls).toContainEqual(['generate.start', { query: 'compare bias', mode: 'simple' }]))
   })
+
+  it('offers the styles that do not fit the line in a menu', async () => {
+    rpc.status = status('installed')
+    rpc.job = done
+    render(<GeneratedAnswer query="compare bias" onCite={() => {}} />)
+    await screen.findByText('Forward and reverse bias')
+    fireEvent.change(screen.getByLabelText('More answer styles'), { target: { value: 'overview' } })
+    await waitFor(() => expect(rpc.calls).toContainEqual(['generate.start', { query: 'compare bias', mode: 'overview' }]))
+    expect(screen.getByRole('radio', { name: 'Topic overview' }).getAttribute('aria-checked')).toBe('true')
+  })
 })

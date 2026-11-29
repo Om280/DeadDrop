@@ -109,7 +109,7 @@ export default function Fixtures() {
       <div className="fx-grid">
         <div className="fx-list">
           <ComponentGallery />
-          <ResultsSection query="difference between a BJT and MOSFET" results={SAMPLE} tookMs={38} selectedId={sel} onSelect={setSel} />
+          <ResultsSection results={SAMPLE} selectedId={sel} onSelect={setSel} />
           <h2 className="label fx-h">Index states</h2>
           <div className="fx-states">
             {STATES.map((s) => (
@@ -131,7 +131,7 @@ export default function Fixtures() {
             </Button>
           </div>
         </div>
-        {selected && <PreviewPanel key={selected.documentId} result={selected} onClose={() => setSel(null)} />}
+        {selected && <PreviewPanel result={selected} onClose={() => setSel(null)} />}
       </div>
     </div>
   )

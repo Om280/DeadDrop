@@ -1,15 +1,16 @@
-import { ArrowLeft, ArrowUpRight, Copy, FolderOpen, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { ArrowLeft, ArrowUpRight, Check, Copy, FolderOpen } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { isDesktop } from '../../backend'
 import type { FileResult, SimilarFilesResult } from '../../backend/types'
-import { FileTypeLabel } from '../../components/editorial'
-import { Button, IconButton } from '../../components/ui'
+import { Button } from '../../components/ui'
 import { formatBytes, formatDate } from '../../lib/format'
 import { useNow } from '../../lib/useNow'
+import { turn } from '../../styles/motion'
+import { Pane } from '../preview/Pane'
 import { Highlighted } from '../search/Results'
-import '../preview/PreviewPanel.css'
-import { copyPath, FAMILY_NAME, openBlocker, openPath, reasonLine, revealPath } from './fileSearch'
+import { FAMILY_NAME, openBlocker, openPath, reasonLine, revealPath } from './fileSearch'
 import { SimilarFiles } from './SimilarFiles'
+import { useCopied } from './useCopied'
 
 const CONTENT_STATE = {
   indexed: 'Text read',
@@ -37,46 +38,55 @@ export function FileDetail({ file, onClose, onView, back }: { file: FileResult; 
     const entry = away ? null : scrollRef.current?.querySelector<HTMLElement>(`[data-uid="${followed.current}"]`)
     ;(entry ?? titleRef.current)?.focus()
   }, [file.documentId, away])
+  // Into a similar file from the right, back to the listed one from the left; between rows, only the crossfade.
+  const step = useRef(0)
+  useLayoutEffect(() => {
+    turn(scrollRef.current, step.current)
+    step.current = 0
+  }, [file.documentId])
   const view = (f: FileResult) => {
     if (!away) followed.current = f.uid
+    step.current = 1
     onView(f)
   }
   return (
-    <aside className="preview fs-detail" aria-label={`Details of ${file.name}`}>
-      <header className="preview-head">
-        <span className="fs-type" aria-hidden="true">
-          <FileTypeLabel ext={file.ext} />
-        </span>
-        <div className="preview-title">
-          <h2 ref={titleRef} tabIndex={-1}>
-            {file.name}
-          </h2>
-        </div>
-        <IconButton label="Close details (Esc)" onClick={onClose}>
-          <X />
-        </IconButton>
-      </header>
-
-      <div className="preview-actions">
-        <Button variant="primary" size="sm" icon={<ArrowUpRight />} onClick={() => void openPath(file.path)} disabled={!!blocker} aria-describedby={blocker ? whyId : undefined}>
-          Open
-        </Button>
-        <Button variant="ghost" size="sm" icon={<FolderOpen />} onClick={() => void revealPath(file.path)} disabled={!isDesktop}>
-          Show in Explorer
-        </Button>
-        <Button variant="ghost" size="sm" icon={<Copy />} onClick={() => void copyPath(file.path)}>
-          Copy path
-        </Button>
-      </div>
+    <Pane
+      id={file.documentId}
+      className="fs-detail"
+      label={`Details of ${file.name}`}
+      ext={file.ext}
+      name={file.name}
+      closeLabel="Close details (Esc)"
+      onClose={onClose}
+      titleRef={titleRef}
+      actions={
+        <>
+          <Button variant="primary" size="sm" icon={<ArrowUpRight />} onClick={() => void openPath(file.path)} disabled={!!blocker} aria-describedby={blocker ? whyId : undefined}>
+            Open
+          </Button>
+          <Button variant="ghost" size="sm" icon={<FolderOpen />} onClick={() => void revealPath(file.path)} disabled={!isDesktop}>
+            Show in Explorer
+          </Button>
+          <CopyPath path={file.path} />
+        </>
+      }
+    >
       {blocker && (
         <p id={whyId} className="fs-why">
           {blocker}
         </p>
       )}
-
       {back && (
         <div className="fs-back">
-          <Button variant="ghost" size="sm" icon={<ArrowLeft />} onClick={back.go}>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<ArrowLeft />}
+            onClick={() => {
+              step.current = -1
+              back.go()
+            }}
+          >
             Back to {back.name}
           </Button>
         </div>
@@ -86,17 +96,23 @@ export function FileDetail({ file, onClose, onView, back }: { file: FileResult; 
       <div key={file.documentId} ref={scrollRef} className="preview-scroll">
         {(file.reasons.length > 0 || file.snippet) && (
           <section className="preview-section">
-            <h3 className="label">Why it matched</h3>
-            <p>{reasonLine(file)}</p>
+            <h3>Why it matched</h3>
+            <ul className="fs-why-list">
+              {reasonLine(file)
+                .split(' · ')
+                .map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+            </ul>
             {file.snippet && (
-              <p className="selectable fs-snippet fs-detail-snippet">
+              <p className={`selectable fs-snippet fs-detail-snippet ${file.reasons.every((r) => r === 'semantic') ? 'is-related' : ''}`}>
                 <Highlighted passage={file.snippet} />
               </p>
             )}
           </section>
         )}
         <section className="preview-section">
-          <h3 className="label">Details</h3>
+          <h3>Details</h3>
           <dl className="meta">
             <dt>Type</dt>
             <dd>
@@ -120,6 +136,18 @@ export function FileDetail({ file, onClose, onView, back }: { file: FileResult; 
         </section>
         {file.content === 'indexed' && <SimilarFiles file={file} onView={view} found={found} />}
       </div>
-    </aside>
+    </Pane>
+  )
+}
+
+function CopyPath({ path }: { path: string }) {
+  const [copied, copy] = useCopied(path)
+  return (
+    <Button variant="ghost" size="sm" icon={copied ? <Check /> : <Copy />} onClick={() => void copy()}>
+      <span className={`swap ${copied ? 'is-on' : ''}`}>
+        <span>Copy path</span>
+        <span aria-hidden="true">Copied</span>
+      </span>
+    </Button>
   )
 }

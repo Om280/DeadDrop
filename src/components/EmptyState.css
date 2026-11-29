@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-4);
   max-width: var(--measure);
 }
 .empty-title {
@@ -10,7 +10,7 @@
   font-synthesis: none;
 }
 .empty-body {
-  font: var(--t-body);
+  font: var(--t-reading);
   color: var(--ink-2);
 }
 .empty-body p + p {
@@ -19,5 +19,4 @@
 .empty-actions {
   display: flex;
   gap: var(--space-2);
-  margin-top: var(--space-3);
 }

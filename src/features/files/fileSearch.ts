@@ -110,11 +110,13 @@ export function openBlocker(path: string): string | null {
   return check.ok ? null : check.reason
 }
 
-async function attempt(what: string, fn: () => Promise<void>) {
+async function attempt(what: string, fn: () => Promise<void>): Promise<boolean> {
   try {
     await fn()
+    return true
   } catch (e) {
     toast({ tone: 'error', title: `Could not ${what}`, body: e instanceof Error ? e.message : String(e) })
+    return false
   }
 }
 export const openPath = (path: string) => attempt('open the file', () => openFile(path))

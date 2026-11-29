@@ -405,6 +405,80 @@ describe('rows', () => {
   })
 })
 
+describe('closing the panel', () => {
+  // Every animation is recorded; none finishes until the test says so.
+  const withMotion = async (fn: (finish: () => void) => Promise<void>) => {
+    const running: { onfinish?: () => void }[] = []
+    Element.prototype.animate = vi.fn(() => {
+      const a = {}
+      running.push(a)
+      return a as Animation
+    }) as unknown as typeof Element.prototype.animate
+    Element.prototype.getAnimations = () => []
+    globalThis.matchMedia = (() => ({ matches: false })) as unknown as typeof matchMedia
+    try {
+      await fn(() => running.splice(0).forEach((a) => a.onfinish?.()))
+    } finally {
+      delete (Element.prototype as Partial<Element>).animate
+      delete (Element.prototype as Partial<Element>).getAnimations
+    }
+  }
+  const panes = () => document.querySelectorAll('.preview')
+
+  it('is closed at once: the fading copy is inert, unnamed, without ids, and gone when it has faded', () =>
+    withMotion(async (finish) => {
+      b.searchFiles.mockImplementation(async () => ok([file('one.pdf'), file('two.pdf')]))
+      render(<Controlled />)
+      fireEvent.click(await screen.findByRole('option', { name: /one\.pdf/ }))
+      screen.getByRole('button', { name: 'Find similar files' }).focus()
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Close details (Esc)' })))
+      expect(screen.queryByRole('complementary')).toBeNull()
+      expect(document.activeElement).toBe(screen.getByLabelText('Search your files'))
+      expect(panes()).toHaveLength(1)
+      expect(panes()[0].hasAttribute('aria-hidden')).toBe(true)
+      expect((panes()[0] as HTMLElement).inert).toBe(true)
+      expect(panes()[0].querySelector('[id]')).toBeNull()
+      finish()
+      expect(panes()).toHaveLength(0)
+    }))
+
+  it('opening another file while it fades leaves only the new panel; moving between files never leaves a copy', () =>
+    withMotion(async () => {
+      b.searchFiles.mockImplementation(async () => ok([file('one.pdf'), file('two.pdf')]))
+      render(<Controlled />)
+      fireEvent.click(await screen.findByRole('option', { name: /one\.pdf/ }))
+      const list = screen.getByRole('listbox')
+      list.focus()
+      await act(async () => fireEvent.keyDown(list, { key: 'ArrowDown' }))
+      expect(panes()).toHaveLength(1)
+      expect(document.activeElement).toBe(list)
+      await act(async () => fireEvent.keyDown(list, { key: 'Escape' }))
+      expect(panes()).toHaveLength(1)
+      await act(async () => fireEvent.click(screen.getByRole('option', { name: /two\.pdf/ })))
+      expect(panes()).toHaveLength(1)
+      expect(screen.getByRole('complementary', { name: 'Details of two.pdf' })).toBe(panes()[0])
+    }))
+})
+
+describe('copying a path', () => {
+  it('says so on the button for a moment, keeping its name; a failure does not', async () => {
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    b.searchFiles.mockImplementation(async () => ok([file('one.pdf')]))
+    render(<Controlled />)
+    fireEvent.click(await screen.findByRole('option', { name: /one\.pdf/ }))
+    const copy = screen.getByRole('button', { name: 'Copy path' })
+    const swap = copy.querySelector('.swap')!
+    writeText.mockRejectedValueOnce(new Error('denied'))
+    await act(async () => fireEvent.click(copy))
+    expect(swap.classList.contains('is-on')).toBe(false)
+    await act(async () => fireEvent.click(copy))
+    expect(swap.classList.contains('is-on')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Copy path' })).toBe(copy)
+    await waitFor(() => expect(swap.classList.contains('is-on')).toBe(false), { timeout: 2500 })
+  })
+})
+
 describe('helpers', () => {
   it('words filters and reasons for people', () => {
     expect(filterLabel({ kind: 'ext', value: 'py' }).text).toBe('.py')
@@ -464,6 +538,7 @@ describe('similar files', () => {
     expect(document.activeElement).toBe(find)
     expect(screen.getByText('This file, page 2')).toBeTruthy()
     expect(screen.getByText('Similar file, Intro')).toBeTruthy()
+    expect(screen.getByText('Loose match.')).toBeTruthy()
     expect(screen.getByText(/^1 file alike.*does not mean one supports the other/)).toBeTruthy()
     other.focus()
     fireEvent.click(other)

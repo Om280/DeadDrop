@@ -1,41 +1,60 @@
-
+/* On the page grid, from the text edge: the label column takes 3 of 12, the controls the next 8. */
 .set-group {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: var(--gutter);
   row-gap: var(--space-3);
-  padding: var(--space-6) 0;
-  border-top: 1px solid var(--color-line-1);
+  margin-left: var(--edge);
+  padding: var(--space-6) 0 var(--space-8);
+  border-top: 1px solid var(--rule);
 }
-.set-aside h2 {
-  font: var(--text-strong);
-}
-.set-aside p {
-  margin-top: 4px;
-  font: var(--text-small);
-  color: var(--color-text-3);
+.set-aside {
+  grid-column: span 4;
 }
 .set-main {
+  grid-column: span 8;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
 }
+.set-aside h2 {
+  font: var(--t-heading);
+  font-synthesis: none;
+}
+.set-aside p {
+  max-width: 34ch;
+  margin-top: var(--space-1);
+  font: var(--t-small);
+  color: var(--ash);
+  text-wrap: pretty;
+}
+@media (max-width: 1099px) {
+  .set-aside,
+  .set-main {
+    grid-column: 1 / -1;
+  }
+  .set-aside p {
+    max-width: none;
+  }
+}
 
 .set-list {
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius-2);
-  box-shadow: inset 0 0 0 1px var(--color-line-1);
+  border-block: 1px solid var(--rule);
 }
 .set-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 4px 4px 4px var(--space-3);
+  min-height: 40px;
+}
+.set-row .icon-btn {
+  margin-right: calc(-1 * var(--space-2));
 }
 .set-row + .set-row {
-  border-top: 1px solid var(--color-line-1);
+  border-top: 1px solid var(--rule);
 }
 .set-path {
   flex: 1;
@@ -43,15 +62,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  direction: rtl; /* out of room, the start goes */
+  text-align: left;
 }
 .set-dim {
-  font: var(--text-small);
-  color: var(--color-text-3);
+  font: var(--t-small);
+  color: var(--ash);
 }
 .set-row .set-dim.mono {
-  font: var(--text-mono);
-  font-size: 11px;
-  color: var(--color-text-4);
+  font: var(--t-mark);
+  white-space: nowrap;
 }
 .set-actions {
   display: flex;
@@ -61,81 +81,73 @@
 
 .set-facts {
   display: grid;
-  grid-template-columns: 80px 1fr;
-  row-gap: var(--space-3);
+  grid-template-columns: 80px minmax(0, 1fr);
   margin: 0;
-  font: var(--text-small);
+  font: var(--t-small);
+}
+.set-facts > * {
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--rule);
+}
+.set-facts > dt:first-child,
+.set-facts > dt:first-child + dd {
+  padding-top: 2px;
+  border-top: 0;
 }
 .set-facts dt {
-  color: var(--color-text-3);
+  color: var(--ash);
 }
 .set-facts dd {
-  margin: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 .set-facts dd.mono {
-  font-size: 12px;
+  font: var(--t-mark);
+  line-height: 19px; /* on the label's baseline */
 }
 .set-pill {
-  font: var(--text-mono);
-  font-size: 11px;
   padding: 1px 6px;
-  border-radius: var(--radius-1);
-  color: var(--color-amber);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber) 40%, transparent);
+  border-radius: var(--r-1);
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  font: var(--t-mark);
+  color: var(--warning);
 }
 
 .set-bullets {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  color: var(--color-text-2);
+  color: var(--ink-2);
 }
 .set-bullets li {
-  padding-left: 16px;
-  position: relative;
+  padding: 7px 0;
+  border-top: 1px solid var(--rule);
 }
-.set-bullets li::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: 8px;
-  width: 4px;
-  height: 4px;
-  background: var(--color-signal);
+.set-bullets li:first-child {
+  padding-top: 2px;
+  border-top: 0;
 }
 
 .set-keys {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   margin: 0;
 }
 .set-keys > div {
   display: grid;
-  grid-template-columns: 80px 1fr;
+  grid-template-columns: 104px minmax(0, 1fr);
   align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+.set-keys > div:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 .set-keys dd {
   margin: 0;
-  font: var(--text-small);
-  color: var(--color-text-2);
-}
-
-@media (max-width: 1099px) {
-  .set-group {
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
-  }
-}
-
-/* On the page grid: the label column takes 3 of 12, the controls the next 7 (a readable measure). */
-.set-aside {
-  grid-column: span 3;
-}
-.set-main {
-  grid-column: 4 / span 7;
+  font: var(--t-small);
+  color: var(--ink-2);
 }

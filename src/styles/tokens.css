@@ -155,6 +155,9 @@
   --note: 184px; /* marginalia column */
   --folio: 64px; /* the line above the masthead rule */
   --band: 112px; /* headline space: fixed, so the field below never moves */
+  --field: 56px; /* the search line */
+  --row: 16px; /* space above and below a result */
+  --margin-end: var(--margin); /* the list panes widen it where the content width ends */
 
   /* ---------- Motion: ease-out for enter and exit; only opacity and transform animate ---------- */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -222,9 +225,13 @@
     --edge: 60px;
   }
 }
-@media (max-height: 760px) {
+/* Short windows: everything above the results is condensed, by height alone, so typing never moves it. */
+@media (max-height: 799px) {
   :root {
-    --folio: 56px;
-    --band: 84px;
+    --t-display: 400 40px/1.02 var(--font-serif);
+    --folio: 48px;
+    --band: 64px;
+    --field: 48px;
+    --row: 10px;
   }
 }

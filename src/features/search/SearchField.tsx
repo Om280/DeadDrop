@@ -1,5 +1,5 @@
 import { useNow } from '../../lib/useNow'
-import { CornerDownLeft, History, Search, Sparkles, X } from 'lucide-react'
+import { CornerDownLeft, History, Search, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Kbd } from '../../components/ui'
 import { formatRelative } from '../../lib/format'
@@ -87,7 +87,7 @@ export function SearchField({
   return (
     <div className={`sf sf-${size} ${open ? 'is-open' : ''}`}>
       <div className="sf-box">
-        <Search className="sf-icon" size={size === 'hero' ? 20 : 16} strokeWidth={1.5} aria-hidden="true" />
+        <Search className="sf-icon" size={20} strokeWidth={1.5} aria-hidden="true" />
         <input
           ref={inputRef}
           className="sf-input"
@@ -138,8 +138,7 @@ export function SearchField({
                 onClick={() => choose(s)}
               >
                 {s.kind === 'history' && <History size={15} strokeWidth={1.75} aria-hidden="true" />}
-                {s.kind === 'prompt' && <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />}
-                {s.kind === 'submit' && <Search size={15} strokeWidth={1.75} aria-hidden="true" />}
+                {s.kind !== 'history' && <Search size={15} strokeWidth={1.75} aria-hidden="true" />}
                 <span className="sf-option-text">
                   {s.kind === 'submit' ? (
                     <>

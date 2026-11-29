@@ -1,10 +1,10 @@
 import { useNow } from '../../lib/useNow'
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import type { Passage, SearchResult } from '../../backend/types'
-import { FileGlyph } from '../../components/FileGlyph'
-import { Tip } from '../../components/ui'
+import { FileTypeLabel } from '../../components/editorial'
 import { formatBytes, formatDate, splitPath } from '../../lib/format'
 import { segments } from '../../lib/highlight'
+import { enter } from '../../styles/motion'
 import './Results.css'
 
 export function Highlighted({ passage }: { passage: Pick<Passage, 'text' | 'highlights'> }) {
@@ -23,53 +23,36 @@ export function locationOf(p: Passage | undefined): string | null {
   return p.heading ?? null
 }
 
-/** Three segments: which retrievers found the file. Mirrors Figma "Retrieval Signal". */
-export function RetrievalSignal({ r }: { r: SearchResult['retrievers'] }) {
-  const found = [r.semantic && 'meaning', r.keyword && 'exact words', r.filename && 'file name'].filter(Boolean)
-  const text = `Matched by ${found.join(', ')}`
-  return (
-    <Tip text={text} side="left">
-      <span className="signal" aria-label={text}>
-        <i className={r.semantic ? 'on' : ''} />
-        <i className={r.keyword ? 'on' : ''} />
-        <i className={r.filename ? 'on' : ''} />
-      </span>
-    </Tip>
-  )
-}
+/** Which retrievers found the file, in words. */
+export const foundBy = (r: SearchResult['retrievers']) => `Matched by ${[r.semantic && 'meaning', r.keyword && 'exact words', r.filename && 'file name'].filter(Boolean).join(', ')}`
 
-function ResultRow({ result, rank, selected, onSelect, id }: { result: SearchResult; rank: number; selected: boolean; onSelect: () => void; id: string }) {
+function ResultRow({ result, selected, onSelect, id }: { result: SearchResult; selected: boolean; onSelect: () => void; id: string }) {
   const best = result.passages[0]
   const loc = locationOf(best)
   const now = useNow()
   return (
-    <li
-      id={id}
-      role="option"
-      aria-selected={selected}
-      className={`row ${selected ? 'is-selected' : ''} ${result.confidence === 'weak' ? 'is-weak' : ''}`}
-      onClick={onSelect}
-    >
-      <span className="row-rank mono">{String(rank).padStart(2, '0')}</span>
-      <FileGlyph family={result.family} ext={result.ext} />
-      <div className="row-body">
-        <div className="row-title">
-          <span className="row-name">{result.name}</span>
-          <span className="row-meta mono">
-            {[loc, formatDate(result.modifiedAt, now), formatBytes(result.sizeBytes)].filter(Boolean).join(' · ')}
-          </span>
-        </div>
-        <div className="row-path mono" title={result.path}>
-          {splitPath(result.path).dir}
-        </div>
-        {best && (
-          <p className="row-snippet">
-            {best.source === 'ocr' && <span className="row-flag mono">OCR</span>}
-            <Highlighted passage={best} />
-          </p>
-        )}
-      </div>
-      <RetrievalSignal r={result.retrievers} />
+    <li id={id} role="option" aria-selected={selected} className={`fs-row ${selected ? 'is-selected' : ''} ${result.confidence === 'weak' ? 'is-weak' : ''}`} onClick={onSelect}>
+      <span className="fs-type" aria-hidden="true">
+        <FileTypeLabel ext={result.ext} />
+      </span>
+      <span className="fs-name">{result.name}</span>
+      <span className="fs-path mono" title={result.path}>
+        <bdi dir="ltr">{splitPath(result.path).dir}</bdi>
+      </span>
+      <span className="fs-meta mono">
+        <span>{formatDate(result.modifiedAt, now)}</span> <span>{formatBytes(result.sizeBytes)}</span>
+      </span>
+      <span className="fs-reason">
+        {result.confidence === 'weak' && <span>Weak match</span>}
+        {loc && <span>{loc}</span>}
+        <span>{foundBy(result.retrievers)}</span>
+      </span>
+      {best && (
+        <p className="fs-snippet">
+          {best.source === 'ocr' && <span className="row-flag">OCR</span>}
+          <Highlighted passage={best} />
+        </p>
+      )}
     </li>
   )
 }
@@ -95,6 +78,14 @@ export function ResultsList({
     if (selectedId) document.getElementById(`res-${selectedId}`)?.scrollIntoView({ block: 'nearest' })
   }, [selectedId])
 
+  // Motion only, after the rows are on screen.
+  const shown = useRef(new Set<string>())
+  useLayoutEffect(() => {
+    const rows = [...(ref.current?.children ?? [])]
+    enter(rows.filter((e) => !shown.current.has(e.id)))
+    shown.current = new Set(rows.map((e) => e.id))
+  }, [results, ref])
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
@@ -118,12 +109,11 @@ export function ResultsList({
         if (index < 0 && results[0]) onSelect(results[0].documentId)
       }}
     >
-      {results.map((r, i) => (
+      {results.map((r) => (
         <ResultRow
           key={r.documentId}
           id={`res-${r.documentId}`}
           result={r}
-          rank={i + 1}
           selected={r.documentId === selectedId}
           onSelect={() => onSelect(r.documentId)}
         />

@@ -4,7 +4,7 @@ import { createPersistedStore, useStore } from '../../lib/store'
 export const PREVIEW_MIN = 320
 export const PREVIEW_MAX = 560
 /** The results column (answer, list) never gets narrower than this; below it the preview overlays instead. */
-export const READING_MIN = 720 // ≥ 600 px of answer text after the results column's padding and rank gutter (measured at 1280)
+export const READING_MIN = 720 // 600 px of answer text after the hanging margin (measured at 1280)
 
 const widthStore = createPersistedStore<number>('deaddrop.previewWidth', 400, (v): v is number => typeof v === 'number' && v >= PREVIEW_MIN && v <= PREVIEW_MAX)
 

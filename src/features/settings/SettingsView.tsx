@@ -46,7 +46,6 @@ export function SettingsView({ info }: { info: BackendInfo | null }) {
   const theme = useStore(themeStore)
   return (
     <Page title="Settings" className="settings">
-
       <Group title="Appearance" note="Graphite, light or dark. System follows Windows.">
         <SegmentedControl label="Theme" value={theme} options={THEMES} onChange={setTheme} />
       </Group>
@@ -56,7 +55,9 @@ export function SettingsView({ info }: { info: BackendInfo | null }) {
           <ul className="set-list">
             {folders.map((f) => (
               <li key={f.path} className="set-row">
-                <span className="mono set-path selectable">{f.path}</span>
+                <span className="mono set-path selectable" title={f.path}>
+                  <bdi dir="ltr">{f.path}</bdi>
+                </span>
                 <span className="mono set-dim">
                   {formatCount(f.files)} files · added {formatDate(f.addedAt, now)}
                 </span>

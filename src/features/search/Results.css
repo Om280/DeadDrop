@@ -1,113 +1,25 @@
+/* Rows are Files rows (FilesSearch.css) on the found files' paper. */
 .results {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex: none;
+  background: var(--paper);
+  border-block: 1px solid var(--rule);
   outline: none;
 }
-.results:focus-visible .row.is-selected {
-  box-shadow: inset 0 0 0 1px var(--color-signal-line);
+.results .fs-row {
+  transition: background-color var(--dur-1) var(--ease-out);
 }
-
-.row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-2);
-  cursor: default;
-  transition: background-color 80ms var(--ease-out);
+.results .fs-row:hover:not(.is-selected) {
+  background: var(--sunken);
 }
-.row:hover {
-  background: var(--color-bg-2);
+.results .fs-row:hover .fs-path,
+.results .fs-row:hover .fs-reason {
+  color: var(--ink-2);
 }
-.row.is-selected {
-  background: var(--color-bg-3);
-}
-.row.is-weak .row-name,
-.row.is-weak .row-snippet {
-  color: var(--color-text-3);
-}
-
-.row-rank {
-  width: 18px;
-  flex: none;
-  padding-top: 2px;
-  font-size: 11px;
-  color: var(--color-text-4);
-}
-.row-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.row-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-}
-.row-name {
-  flex: 1;
-  min-width: 0;
-  font: var(--text-strong);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.row-meta {
-  flex: none;
-  font-size: 11px;
-  color: var(--color-text-3);
-  white-space: nowrap;
-}
-.row-path {
-  font-size: 11px;
-  color: var(--color-text-4);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.row-snippet {
-  margin-top: 3px;
-  font: var(--text-small);
-  color: var(--color-text-2);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.row-snippet mark,
-.passage mark {
-  background: none;
-  color: var(--color-text-1);
-  font-weight: 560;
-  box-shadow: inset 0 -1px 0 var(--color-signal-line);
+.results .fs-row.is-selected .fs-meta {
+  opacity: 1; /* no row actions here to make way for */
 }
 .row-flag {
-  display: inline-block;
   margin-right: 6px;
-  padding: 0 4px;
-  border-radius: var(--radius-1);
-  box-shadow: inset 0 0 0 1px var(--color-line-2);
-  font-size: 11px; /* scale minimum */
-  line-height: 15px;
-  color: var(--color-text-3);
-  vertical-align: 1px;
-}
-
-.signal {
-  display: inline-flex;
-  gap: 2px;
-  margin-top: 7px;
-  flex: none;
-}
-.signal i {
-  width: 10px;
-  height: 3px;
-  border-radius: 1px;
-  background: var(--color-line-2);
-}
-.signal i.on {
-  background: var(--color-signal);
+  font: var(--t-mark);
+  color: var(--warning);
 }

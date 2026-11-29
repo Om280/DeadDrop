@@ -10,8 +10,12 @@
  *   --ease-out     every enter and exit; --ease-in-out only for the activity sweep
  *
  * Helpers (motion.ts): enter() fades new rows in, at most 8, 14ms apart; glide() slides an element from where
- * it was drawn to where it now is, picking up mid-flight; leave() fades a removed element out where it stood;
- * useIndicator() keeps one travelling marker on the active item of a group.
+ * it was drawn to where it now is, picking up mid-flight; leave() fades a removed element out where it stood, and
+ * useLeave() does so for a component's root when it unmounts; turn() brings content in from the side it was
+ * reached from; useIndicator() keeps one travelling marker on the active item of a group.
+ *
+ * Content that replaces other content fades in from --fade-from (0.3), not from nothing, so holding an arrow key
+ * never blinks.
  *
  * Rules: opacity and transform only (small controls may also cross-fade their colour on hover). Motion runs
  * after the change is applied, so it never delays results, input, actions or focus. Keyboard selection is
@@ -19,7 +23,7 @@
  */
 @keyframes fade-in {
   from {
-    opacity: 0;
+    opacity: var(--fade-from, 0);
   }
 }
 @keyframes rise-in {
@@ -41,6 +45,13 @@
   to {
     transform: translateX(340%);
   }
+}
+
+/* A copy on its way out (leave) is a still: nothing in it may start over. */
+[data-leaving],
+[data-leaving] * {
+  animation: none !important;
+  pointer-events: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

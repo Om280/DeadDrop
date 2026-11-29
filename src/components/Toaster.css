@@ -13,45 +13,45 @@
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-3);
-  background: var(--color-bg-2);
-  box-shadow: var(--shadow-overlay);
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+  background: var(--paper);
+  border-top: 2px solid var(--rule-heavy);
+  box-shadow: var(--shadow-float);
   pointer-events: auto;
   animation: rise-in var(--dur-3) var(--ease-out);
 }
-.toast-dot {
+/* The mark says the tone by shape; its colour only repeats it. */
+.toast-mark {
   flex: none;
-  width: 6px;
-  height: 6px;
-  margin-top: 7px;
-  border-radius: 50%;
-  background: var(--color-green);
+  width: 16px;
+  height: 16px;
+  margin-top: 8px;
+  stroke-width: 1.5;
+  color: var(--success);
 }
-.toast-warn .toast-dot {
-  background: var(--color-amber);
+.toast-warn .toast-mark {
+  color: var(--warning);
 }
-.toast-error .toast-dot {
-  background: var(--color-red);
+.toast-error .toast-mark {
+  color: var(--error);
 }
 .toast-text {
   flex: 1;
   min-width: 0;
+  padding: 5px 0;
 }
 .toast-title {
-  font: var(--text-strong);
+  font: var(--t-body-strong);
 }
 .toast-body {
-  font: var(--text-small);
-  color: var(--color-text-3);
   margin-top: 2px;
+  font: var(--t-small);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
   user-select: text;
 }
-.toast-close {
-  color: var(--color-text-4);
-  font-size: 16px;
-  line-height: 20px;
-}
-.toast-close:hover {
-  color: var(--color-text-1);
+@media (forced-colors: active) {
+  .toast {
+    border: 1px solid CanvasText;
+  }
 }

@@ -85,7 +85,13 @@ export function App() {
   useLayoutEffect(() => {
     const el = mainRef.current!
     const { x, y, width, height } = el.getBoundingClientRect()
-    if (left.current !== null && left.current !== el.offsetLeft) glide(el, { x: x + left.current - el.offsetLeft, y, width, height }, DUR.slow)
+    if (left.current !== null && left.current !== el.offsetLeft) {
+      const opening = el.offsetLeft > left.current
+      const slide = glide(el, { x: x + left.current - el.offsetLeft, y, width, height }, DUR.slow)
+      // While it slides in from the left, the planes in it reach past the right edge.
+      el.classList.toggle('is-sliding', opening && !!slide)
+      if (slide) slide.onfinish = () => el.classList.remove('is-sliding')
+    }
     left.current = el.offsetLeft
   }, [collapsed])
 

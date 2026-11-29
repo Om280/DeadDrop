@@ -19,6 +19,9 @@
 .ws-body {
   height: 100%;
 }
+.ws-list-pane {
+  position: relative;
+}
 .ws-list-pane,
 .ws-home {
   padding-top: var(--folio);
@@ -43,6 +46,18 @@
   padding: 0 0 var(--space-3) var(--edge);
   border-top: 2px solid var(--rule-heavy);
 }
+/* The way back hangs in the margin, on the headline's line. */
+.ws-back {
+  position: absolute;
+  left: calc(-1 * var(--space-2));
+  bottom: 12px;
+}
+.ws-back:hover svg {
+  transform: translateX(-2px);
+}
+.ws-back svg {
+  transition: transform var(--dur-1) var(--ease-out);
+}
 .ws-headline {
   min-width: 0;
   font: var(--t-title);
@@ -64,6 +79,11 @@
   color: var(--ash);
   text-wrap: pretty;
 }
+@media (max-height: 799px) {
+  .ws-band {
+    padding-bottom: var(--space-2);
+  }
+}
 @container list (max-width: 900px) {
   .ws-band-note {
     display: none;
@@ -73,6 +93,10 @@
   flex: none;
   margin: 0 var(--margin-end) 0 var(--margin);
   --sf-edge: var(--edge);
+}
+/* Under the line, its words on the same edge as what is typed. */
+.ws-field .sf-menu {
+  left: calc(var(--edge) - 40px);
 }
 
 /* ---------- Home ---------- */
@@ -84,93 +108,119 @@
   display: flex;
   flex-direction: column;
 }
-.ws-home .ws-block {
-  max-width: 720px;
-  margin-left: calc(var(--margin) + var(--edge) - var(--space-3));
-  margin-right: var(--margin);
-}
-
+/* Recent searches and folders: set like the recent files in Files, icons in the margin. */
 .ws-block {
-  margin-top: var(--space-10);
+  padding-bottom: var(--space-4);
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+.ws-field + .ws-block {
+  margin-top: var(--space-8);
+}
+.ws-block:last-child {
+  border-bottom: 1px solid var(--rule);
 }
 .ws-block .section-label {
-  padding: 0 var(--space-1) 0 var(--space-3);
-  margin-bottom: 2px;
+  height: 40px;
+  margin: 0 var(--margin-end) 0 var(--margin);
+  padding: 0 0 0 var(--edge);
+  border-bottom: 1px solid var(--rule-strong);
 }
-.ws-empty {
-  margin-top: var(--space-14);
+.ws-block .section-label .btn {
+  margin-right: -10px;
 }
-
-.ws-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.ws-block .label {
+  font: var(--t-small);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ws-block.fs-note {
+  padding-bottom: var(--space-10);
+}
+.ws-block.fs-note h2 {
+  font: var(--t-heading);
+  font-synthesis: none;
+  color: var(--ink);
 }
 .ws-item {
   position: relative;
-  display: flex;
-  align-items: center;
-  border-radius: var(--radius-2);
-  transition: background-color 80ms var(--ease-out);
+}
+.ws-item + .ws-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--margin) + var(--edge));
+  right: var(--margin-end);
+  height: 1px;
+  background: var(--rule);
 }
 .ws-item:hover {
-  background: var(--color-bg-2);
+  background: var(--sunken);
 }
 .ws-item-main {
-  flex: 1;
-  min-width: 0;
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 var(--space-3);
-  color: var(--color-text-2);
+  align-items: baseline;
+  gap: var(--space-5);
+  width: 100%;
+  padding: 9px calc(var(--margin-end) + 32px) 11px calc(var(--margin) + var(--edge));
 }
-button.ws-item-main:hover {
-  color: var(--color-text-1);
+button.ws-item-main:focus-visible {
+  outline-offset: -2px;
 }
 .ws-item-main svg {
-  flex: none;
-  color: var(--color-text-4);
+  position: absolute;
+  top: 16px;
+  left: var(--margin);
+  color: var(--ash);
 }
-.ws-item-text {
-  flex: 1;
+.ws-item-text,
+.ws-folder-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-align: left;
+  font: var(--t-heading);
+  font-synthesis: none;
+  padding-bottom: 2px;
 }
-.ws-item-meta {
-  font-size: 11px;
-  color: var(--color-text-4);
+.ws-item-text {
+  flex: 1;
+}
+.ws-item-meta,
+.ws-folder-path,
+.ws-folder-state {
+  font: var(--t-mark);
+  color: var(--ash);
+  white-space: nowrap;
+}
+.ws-item:hover :is(.ws-item-meta, .ws-folder-path) {
+  color: var(--ink-2); /* ash is too quiet on this ground */
 }
 .ws-item-remove {
-  margin-right: 4px;
+  position: absolute;
+  top: calc(50% - 16px);
+  right: calc(var(--margin-end) - 8px);
   opacity: 0;
 }
 .ws-item:hover .ws-item-remove,
 .ws-item-remove:focus-visible {
   opacity: 1;
 }
-
 .ws-folder-name {
-  color: var(--color-text-1);
-  white-space: nowrap;
+  flex: none;
+  max-width: 50%;
 }
 .ws-folder-path {
   flex: 1;
   min-width: 0;
-  font-size: 11px;
-  color: var(--color-text-4);
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  direction: rtl; /* out of room, the start goes */
+  text-align: left;
 }
 .ws-folder-state {
-  font-size: 11px;
-  color: var(--color-amber);
-  white-space: nowrap;
+  color: var(--warning);
 }
 
 /* ---------- Results ---------- */
@@ -191,44 +241,34 @@ button.ws-item-main:hover {
   min-width: 0;
   min-height: 0;
 }
-.ws-docked {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--margin) var(--space-3) calc(var(--margin) - var(--space-2)); /* the arrow, not its button, stands on the edge */
-}
-.ws-docked .sf {
-  max-width: 760px;
-}
 .ws-list-scroll {
   flex: 1;
-  overflow-y: auto;
-  padding: 0 var(--space-6) var(--space-10) var(--space-4);
-}
-.ws-list-scroll > * {
-  max-width: 796px;
-}
-.ws-summary {
-  padding: var(--space-2) var(--space-3) var(--space-2) calc(var(--space-3) + 36px);
-  font-size: 11px;
-  color: var(--color-text-4);
-}
-.ws-weak {
-  margin: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 36px);
-  font: var(--text-small);
-  color: var(--color-amber);
-}
-.ws-status {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  max-width: 240px;
-  padding: var(--space-6) var(--space-3) 0 calc(var(--space-3) + 36px);
-  font-size: 11px;
-  color: var(--color-text-3);
+  overflow-y: auto;
 }
-.ws-state {
-  padding: var(--space-14) var(--space-3) 0 calc(var(--space-3) + 36px);
+/* Files has its filters here; the answer starts under the same hairline the list starts under. */
+.ws-research .ws-list-scroll {
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+}
+.ws-research .fs-note {
+  border-top: 0;
+}
+/* With the panel docked the answer keeps a 600px line. */
+@container list (max-width: 760px) {
+  .ws-research.has-preview:not(.is-overlay) .ws-list-pane > * {
+    --margin-end: var(--space-4);
+  }
+}
+.ws-files {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+}
+.ws-weak {
+  padding: 0 var(--margin-end) var(--space-3) calc(var(--margin) + var(--edge));
+  font: var(--t-small);
+  color: var(--warning);
 }
 
 /* Resize handle on the preview's left edge: a hairline that turns Signal on hover and focus. */
@@ -269,10 +309,8 @@ button.ws-item-main:hover {
   position: absolute;
   inset: 0 0 0 auto;
   width: min(var(--preview-w), 92%);
-  box-shadow: var(--shadow-float);
+  box-shadow:
+    var(--shadow-float),
+    var(--sidebar-w) 0 0 var(--surface);
   z-index: 20;
-}
-
-.ws-field .sf-menu {
-  left: var(--sf-edge);
 }
