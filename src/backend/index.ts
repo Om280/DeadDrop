@@ -1,6 +1,6 @@
 import { checkOpen } from './openPolicy'
 import { createSupervisor, type CoreHealth } from './supervisor'
-import type { AnswerResponse, BackendInfo, CoreStatus, SearchResponse } from './types'
+import type { AnswerResponse, BackendInfo, CoreStatus, FileResult, FileSearchOk, FileSearchParams, FileSearchResponse, SearchResponse } from './types'
 
 export { checkOpen } from './openPolicy'
 
@@ -126,5 +126,25 @@ export async function answer(query: string): Promise<AnswerResponse> {
     return await call<AnswerResponse>('answer', { query })
   } catch (e) {
     return { status: 'error', message: String((e as Error).message ?? e) }
+  }
+}
+
+/** File Discovery: names, metadata and text. Never waits for a model. */
+export async function searchFiles(params: FileSearchParams): Promise<FileSearchResponse> {
+  const c = await connect()
+  if (!c.send) return { status: 'unavailable' }
+  try {
+    return { status: 'ok', ...(await call<FileSearchOk>('files.search', { ...params })) }
+  } catch (e) {
+    return { status: 'error', message: String((e as Error).message ?? e) }
+  }
+}
+
+/** Files related by meaning, found after the fast results. Empty when no embedding model is loaded. */
+export async function searchFilesByMeaning(params: FileSearchParams): Promise<FileResult[]> {
+  try {
+    return await call<FileResult[]>('files.semantic', { ...params })
+  } catch {
+    return []
   }
 }

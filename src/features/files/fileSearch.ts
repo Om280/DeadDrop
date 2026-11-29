@@ -1,0 +1,114 @@
+import { checkOpen, isDesktop, openFile, revealInFolder } from '../../backend'
+import type { FileFamily, FileFilter, FileReason, FileResult } from '../../backend/types'
+import { toast } from '../../components/toastStore'
+import { formatDate, splitPath } from '../../lib/format'
+
+export const FAMILY_NAME: Record<FileFamily, string> = {
+  pdf: 'PDF',
+  document: 'Document',
+  presentation: 'Presentation',
+  text: 'Text',
+  code: 'Source code',
+  data: 'Data',
+  image: 'Image',
+  audio: 'Audio',
+  video: 'Video',
+  archive: 'Archive',
+  other: 'Other',
+}
+
+const DAY = 86_400_000
+export const DATE_PRESETS = [
+  { key: 'today', label: 'Today' },
+  { key: '7d', label: 'Last 7 days' },
+  { key: '30d', label: 'Last 30 days' },
+  { key: 'year', label: 'This year' },
+] as const
+export type DatePreset = (typeof DATE_PRESETS)[number]['key']
+
+export function dateFilter(preset: DatePreset, now = Date.now()): FileFilter {
+  const d = new Date(now)
+  const after = {
+    today: d.setHours(0, 0, 0, 0),
+    '7d': now - 7 * DAY,
+    '30d': now - 30 * DAY,
+    year: new Date(d.getFullYear(), 0, 1).getTime(),
+  }[preset]
+  return { kind: 'date', after }
+}
+
+/** One manual filter per kind: a new one replaces the old; null clears the kind. */
+export function withManual(filters: FileFilter[], kind: FileFilter['kind'], next: FileFilter | null): FileFilter[] {
+  const rest = filters.filter((f) => f.kind !== kind)
+  return next ? [...rest, next] : rest
+}
+
+/** The human wording of a filter token. Parsed date filters keep the words the user typed. */
+export function filterLabel(f: FileFilter): { text: string; title?: string } {
+  if (f.kind === 'type') return { text: `Type: ${FAMILY_NAME[f.value] ?? f.value}` }
+  if (f.kind === 'ext') return { text: `.${f.value.replace(/^\./, '')}` }
+  if (f.kind === 'folder') {
+    const name = splitPath(f.value.replace(/[\\/]+$/, '')).name || f.value
+    return { text: `Folder: ${name}`, title: f.value }
+  }
+  const field = f.field === 'created' ? 'Created' : 'Modified'
+  const day = (t: number) => formatDate(t)
+  const range =
+    f.after !== undefined && f.before !== undefined
+      ? `${day(f.after)} to ${day(f.before - 1)}`
+      : f.after !== undefined
+        ? `since ${day(f.after)}`
+        : f.before !== undefined
+          ? `before ${day(f.before)}`
+          : 'any time'
+  return { text: `${field}: ${f.source ?? range}`, title: f.source ? range : undefined }
+}
+
+const REASON_TEXT: Record<Exclude<FileReason, 'name-fuzzy'>, string> = {
+  'name-exact': 'Name matches exactly',
+  'name-prefix': 'Name starts with your words',
+  name: 'Name contains your words',
+  phrase: 'Contains the phrase',
+  content: 'Text contains your words',
+  'content-some': 'Some of your words match',
+  path: 'Folder name matches',
+  semantic: 'Similar in meaning',
+}
+const NAME_ORDER: FileReason[] = ['name-exact', 'name-prefix', 'name', 'name-fuzzy']
+const TEXT_ORDER: FileReason[] = ['phrase', 'content', 'content-some']
+
+/** A short plain line: the strongest name reason, the strongest text reason, then folder or meaning. */
+export function reasonLine(f: FileResult): string {
+  const first = (order: FileReason[]) => order.find((r) => f.reasons.includes(r))
+  const parts = [first(NAME_ORDER), first(TEXT_ORDER), f.reasons.includes('path') && 'path', f.reasons.includes('semantic') && 'semantic'].filter(
+    (r): r is FileReason => !!r,
+  )
+  const lines = parts.map((r) => (r === 'name-fuzzy' ? (f.resembles ? `Name has a similar word: “${f.resembles}”` : 'Name resembles your words') : REASON_TEXT[r]))
+  if (!first(TEXT_ORDER)) {
+    if (f.content === 'listed') lines.push('Found by name and details only')
+    else if (f.content === 'pending') lines.push('Contents not read yet')
+  }
+  return lines.join(' · ')
+}
+
+/** Why Open is unavailable, or null when it works. */
+export function openBlocker(path: string): string | null {
+  if (!isDesktop) return 'Opening files needs the desktop app.'
+  const check = checkOpen(path)
+  return check.ok ? null : check.reason
+}
+
+async function attempt(what: string, fn: () => Promise<void>) {
+  try {
+    await fn()
+  } catch (e) {
+    toast({ tone: 'error', title: `Could not ${what}`, body: e instanceof Error ? e.message : String(e) })
+  }
+}
+export const openPath = (path: string) => attempt('open the file', () => openFile(path))
+export const revealPath = (path: string) => attempt('show the folder', () => revealInFolder(path))
+export const copyPath = (path: string) =>
+  attempt('copy the path', async () => {
+    await navigator.clipboard.writeText(path)
+    toast({ tone: 'ok', title: 'Path copied' })
+  })

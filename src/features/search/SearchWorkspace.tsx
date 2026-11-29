@@ -9,6 +9,9 @@ import { Button, IconButton, Progress, SectionLabel } from '../../components/ui'
 import { formatCount, formatRelative, splitPath } from '../../lib/format'
 import { addFolderFlow } from '../library/useAddFolder'
 import { removeFolder, useFolders } from '../library/folders'
+import { FilesSearch } from '../files/FilesSearch'
+import { ModeSwitch } from '../files/ModeSwitch'
+import { useSearchMode } from '../files/mode'
 import { PreviewPanel } from '../preview/PreviewPanel'
 import { usePreviewLayout } from './usePreviewLayout'
 import { clearHistory, forgetSearch, recordSearch, useHistory } from './history'
@@ -31,8 +34,21 @@ function withTransition(fn: () => void): Promise<void> {
   return document.startViewTransition(() => flushSync(fn)).updateCallbackDone.catch(() => {})
 }
 
+/** Files (live file discovery) or Research (grounded answers). The typed text is kept when switching. */
 export function SearchWorkspace({ info }: { info: BackendInfo | null }) {
+  const mode = useSearchMode()
   const [input, setInput] = useState('')
+  return (
+    <div className="ws-shell">
+      <div className="ws-modebar">
+        <ModeSwitch />
+      </div>
+      <div className="ws-body">{mode === 'files' ? <FilesSearch input={input} setInput={setInput} /> : <ResearchWorkspace info={info} input={input} setInput={setInput} />}</div>
+    </div>
+  )
+}
+
+function ResearchWorkspace({ info, input, setInput }: { info: BackendInfo | null; input: string; setInput: (v: string) => void }) {
   const [submitted, setSubmitted] = useState<string | null>(null)
   const [response, setResponse] = useState<SearchResponse | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)

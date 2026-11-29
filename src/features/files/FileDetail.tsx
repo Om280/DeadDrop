@@ -1,0 +1,95 @@
+import { ArrowUpRight, Copy, FolderOpen, X } from 'lucide-react'
+import { useId } from 'react'
+import { isDesktop } from '../../backend'
+import type { FileResult } from '../../backend/types'
+import { FileGlyph } from '../../components/FileGlyph'
+import { Button, IconButton } from '../../components/ui'
+import { formatBytes, formatDate, splitPath } from '../../lib/format'
+import { useNow } from '../../lib/useNow'
+import { Highlighted } from '../search/Results'
+import '../preview/PreviewPanel.css'
+import { copyPath, FAMILY_NAME, openBlocker, openPath, reasonLine, revealPath } from './fileSearch'
+
+const CONTENT_STATE = {
+  indexed: 'Text read',
+  listed: 'Name and details only',
+  pending: 'Not read yet',
+  skipped: 'Skipped',
+  error: 'Could not be read',
+}
+
+/** Detail beside the list. Original-file rendering is not built, so this shows what is known and the file actions. */
+export function FileDetail({ file, onClose }: { file: FileResult; onClose: () => void }) {
+  const now = useNow()
+  const whyId = useId()
+  const blocker = openBlocker(file.path)
+  const { dir } = splitPath(file.path)
+  return (
+    <aside className="preview fs-detail" aria-label={`Details of ${file.name}`}>
+      <header className="preview-head">
+        <FileGlyph family={file.family} ext={file.ext} size={1.25} />
+        <div className="preview-title">
+          <h2>{file.name}</h2>
+          <p className="mono selectable" title={file.path}>
+            {dir}
+          </p>
+        </div>
+        <IconButton label="Close details (Esc)" onClick={onClose}>
+          <X />
+        </IconButton>
+      </header>
+
+      <div className="preview-actions">
+        <Button variant="secondary" size="sm" icon={<ArrowUpRight />} onClick={() => void openPath(file.path)} disabled={!!blocker} aria-describedby={blocker ? whyId : undefined}>
+          Open
+        </Button>
+        <Button variant="ghost" size="sm" icon={<FolderOpen />} onClick={() => void revealPath(file.path)} disabled={!isDesktop}>
+          Show in Explorer
+        </Button>
+        <Button variant="ghost" size="sm" icon={<Copy />} onClick={() => void copyPath(file.path)}>
+          Copy path
+        </Button>
+      </div>
+      {blocker && (
+        <p id={whyId} className="fs-why">
+          {blocker}
+        </p>
+      )}
+
+      <div className="preview-scroll">
+        <section className="preview-section">
+          <h3 className="label">Why it matched</h3>
+          <p>{reasonLine(file) || 'Recent file'}</p>
+          {file.snippet && (
+            <p className="selectable fs-snippet fs-detail-snippet">
+              <Highlighted passage={file.snippet} />
+            </p>
+          )}
+        </section>
+        <section className="preview-section">
+          <h3 className="label">Details</h3>
+          <dl className="meta">
+            <dt>Type</dt>
+            <dd>
+              {FAMILY_NAME[file.family]} {file.ext && <span className="mono">.{file.ext.replace(/^\./, '')}</span>}
+            </dd>
+            <dt>Size</dt>
+            <dd className="mono">{formatBytes(file.sizeBytes)}</dd>
+            <dt>Modified</dt>
+            <dd className="mono">{formatDate(file.modifiedAt, now)}</dd>
+            {file.createdAt != null && (
+              <>
+                <dt>Created</dt>
+                <dd className="mono">{formatDate(file.createdAt, now)}</dd>
+              </>
+            )}
+            <dt>Contents</dt>
+            <dd>{CONTENT_STATE[file.content]}</dd>
+            <dt>Location</dt>
+            <dd className="mono selectable meta-path">{file.path}</dd>
+          </dl>
+        </section>
+      </div>
+    </aside>
+  )
+}

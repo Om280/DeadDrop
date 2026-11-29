@@ -1,3 +1,20 @@
+/* ---------- Mode switch ---------- */
+.ws-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.ws-modebar {
+  flex: none;
+  display: flex;
+  justify-content: flex-start;
+  padding: var(--space-3) var(--space-6) 0 var(--space-4);
+}
+.ws-body {
+  flex: 1;
+  min-height: 0;
+}
+
 /* ---------- Home ---------- */
 .ws-home {
   height: 100%;

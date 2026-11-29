@@ -7,11 +7,16 @@ const FAMILY_COLOR: Record<FileFamily, string> = {
   image: 'var(--color-file-image)',
   code: 'var(--color-file-code)',
   data: 'var(--color-file-data)',
+  presentation: 'var(--color-file-doc)',
+  audio: 'var(--color-file-data)',
+  video: 'var(--color-file-image)',
+  archive: 'var(--color-text-3)',
+  other: 'var(--color-text-3)',
 }
 
 /** One outline for every file; the family shows only in the tag colour. Mirrors Figma "File Glyph". */
 export function FileGlyph({ family, ext, size = 1 }: { family: FileFamily; ext: string; size?: number }) {
-  const tag = ext.replace('.', '').slice(0, 4).toUpperCase()
+  const tag = ext.replace('.', '').slice(0, 4).toUpperCase() || '–' // no extension: a dash, not a blank page
   return (
     <svg width={24 * size} height={28 * size} viewBox="0 0 24 28" fill="none" aria-hidden="true" style={{ flex: 'none' }}>
       <path d="M3.5 1.5h11l6 6v19h-17z" stroke="var(--color-line-3)" />

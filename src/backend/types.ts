@@ -9,7 +9,7 @@ export interface BackendInfo {
   search: Capability
 }
 
-export type FileFamily = 'pdf' | 'document' | 'image' | 'code' | 'data' | 'text'
+export type FileFamily = 'pdf' | 'document' | 'image' | 'code' | 'data' | 'text' | 'presentation' | 'audio' | 'video' | 'archive' | 'other'
 
 export interface Passage {
   text: string
@@ -42,6 +42,57 @@ export type SearchResponse =
   | { status: 'ok'; results: SearchResult[]; tookMs: number }
   | { status: 'unavailable'; reason: 'browser' | 'engine_not_built' | 'no_index' }
   | { status: 'error'; message: string }
+
+/** One narrowing of a file search. `source` is the query wording a parsed filter came from. */
+export type FileFilter =
+  | { kind: 'type'; value: FileFamily; source?: string }
+  | { kind: 'ext'; value: string; source?: string }
+  /** Milliseconds; `after` inclusive, `before` exclusive. `field` defaults to modified. */
+  | { kind: 'date'; after?: number; before?: number; field?: 'modified' | 'created'; source?: string }
+  /** An absolute path, or a folder name matched anywhere in the path. */
+  | { kind: 'folder'; value: string; source?: string }
+
+export type FileReason = 'name-exact' | 'name-prefix' | 'name' | 'name-fuzzy' | 'phrase' | 'content' | 'content-some' | 'path' | 'semantic'
+
+export interface FileResult {
+  documentId: string
+  /** Durable identity: survives rename, move and re-indexing. */
+  uid: string
+  path: string
+  name: string
+  ext: string
+  family: FileFamily
+  sizeBytes: number
+  modifiedAt: number
+  createdAt: number | null
+  /** Content state. Metadata is searchable in all of them. */
+  content: 'indexed' | 'pending' | 'skipped' | 'error' | 'listed'
+  reasons: FileReason[]
+  confidence: 'strong' | 'weak'
+  /** For name-fuzzy: the word in the name that resembled the query. */
+  resembles?: string
+  snippet?: { text: string; highlights: [number, number][]; page?: number }
+}
+
+export interface FileSearchParams {
+  query: string
+  /** Set by the user; each overrides a parsed filter of the same kind. */
+  filters?: FileFilter[]
+  /** `source` wordings the user dismissed: searched as plain text instead. */
+  literal?: string[]
+}
+
+export interface FileSearchOk {
+  /** Filters in force (parsed and manual) and the text left to match. */
+  filters: FileFilter[]
+  text: string
+  results: FileResult[]
+  /** More matches exist than were returned. */
+  truncated: boolean
+  tookMs: number
+}
+
+export type FileSearchResponse = ({ status: 'ok' } & FileSearchOk) | { status: 'unavailable' } | { status: 'error'; message: string }
 
 /** Indexing state as the sidebar shows it. Every variant renders; only real data fills it. */
 export type IndexState =

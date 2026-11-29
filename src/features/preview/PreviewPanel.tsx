@@ -7,10 +7,10 @@ import { FileGlyph } from '../../components/FileGlyph'
 import { toast } from '../../components/toastStore'
 import { Button, IconButton } from '../../components/ui'
 import { formatBytes, formatCount, formatDate, splitPath } from '../../lib/format'
+import { FAMILY_NAME } from '../files/fileSearch'
 import { Highlighted, locationOf, RetrievalSignal } from '../search/Results'
 import './PreviewPanel.css'
 
-const FAMILY_NAME = { pdf: 'PDF', document: 'Document', image: 'Image', code: 'Source code', data: 'Data', text: 'Text' }
 
 export function PreviewPanel({ result, onClose, initialPage }: { result: SearchResult; onClose: () => void; initialPage?: number }) {
   const pages = useMemo(
