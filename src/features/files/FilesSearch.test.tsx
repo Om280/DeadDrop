@@ -31,7 +31,7 @@ const { FilesSearch } = await import('./FilesSearch')
 const { SearchWorkspace } = await import('../search/SearchWorkspace')
 const { modeStore } = await import('./mode')
 const { refreshStatus } = await import('../library/folders')
-const { filterLabel, reasonLine } = await import('./fileSearch')
+const { filterLabel, reasonLine, relativeDir } = await import('./fileSearch')
 
 const file = (name: string, o: Partial<FileResult> = {}): FileResult => ({
   documentId: name,
@@ -48,7 +48,7 @@ const file = (name: string, o: Partial<FileResult> = {}): FileResult => ({
   confidence: 'strong',
   ...o,
 })
-const ok = (results: FileResult[], filters: FileFilter[] = []): FileSearchResponse => ({ status: 'ok', filters, text: '', results, truncated: false, tookMs: 3 })
+const ok = (results: FileResult[], filters: FileFilter[] = [], text = ''): FileSearchResponse => ({ status: 'ok', filters, text, results, truncated: false, tookMs: 3 })
 const lastCall = () => b.searchFiles.mock.calls.at(-1)![0] as FileSearchParams
 const typeInto = (v: string) => fireEvent.change(screen.getByLabelText('Search your files'), { target: { value: v } })
 
@@ -183,7 +183,7 @@ describe('Files mode', () => {
 
   it('appends meaning matches later without delaying the fast results', async () => {
     let resolveMeaning!: (r: FileResult[]) => void
-    b.searchFiles.mockImplementation(async () => ok([file('fast.pdf')]))
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('fast.pdf')], [], p.query))
     b.searchFilesByMeaning.mockImplementation(() => new Promise<FileResult[]>((r) => (resolveMeaning = r)))
     render(<Controlled />)
     typeInto('budget')
@@ -195,9 +195,86 @@ describe('Files mode', () => {
     expect(await screen.findByText('Related by meaning')).toBeTruthy()
     expect(screen.getByText('cousin.pdf')).toBeTruthy()
     expect(screen.getAllByText('fast.pdf')).toHaveLength(1)
-    expect(screen.getByText('Similar in meaning')).toBeTruthy()
+    expect(screen.queryByText('Similar in meaning')).toBeNull() // the group heading says it
     expect(screen.getAllByRole('status')).toHaveLength(1)
     expect(screen.getByRole('status').textContent).toBe('1 file · 1 related by meaning')
+  })
+
+  it('lists files found only by meaning instead of saying nothing matches', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([], [], p.query))
+    let resolveMeaning!: (r: FileResult[]) => void
+    b.searchFilesByMeaning.mockImplementation(() => new Promise<FileResult[]>((r) => (resolveMeaning = r)))
+    render(<Controlled />)
+    typeInto('semiconductor physics')
+    expect(await screen.findByText('Looking for related files…')).toBeTruthy()
+    expect(screen.queryByText(/No files match/)).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('')
+    await waitFor(() => expect(resolveMeaning).toBeTypeOf('function'), { timeout: 2000 })
+    await act(async () => resolveMeaning([file('pn-junction.md', { reasons: ['semantic'] })]))
+    expect(within(screen.getByRole('group', { name: 'Related by meaning' })).getByText('pn-junction.md')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('No exact matches · 1 related by meaning')
+  })
+
+  it('says nothing matches once the meaning search finds nothing too', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([], [], p.query))
+    render(<Controlled />)
+    typeInto('zzz')
+    expect(await screen.findByText('No files match “zzz”', undefined, { timeout: 2000 })).toBeTruthy()
+    expect(screen.getByText('Try fewer or different words.')).toBeTruthy()
+  })
+
+  it('does not wait for meaning on an empty or filters-only query', async () => {
+    b.searchFiles.mockImplementation(async () => ok([], [{ kind: 'type', value: 'pdf', source: 'pdf' }]))
+    render(<Controlled />)
+    typeInto('pdf')
+    expect(await screen.findByText('No files match “pdf”', undefined, { timeout: 300 })).toBeTruthy()
+    expect(b.searchFilesByMeaning).not.toHaveBeenCalled()
+  })
+
+  it('keeps listed files up while a later query waits for the meaning search', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok(p.query === 'a' ? [file('a.pdf')] : [], [], p.query))
+    render(<Controlled />)
+    typeInto('a')
+    await screen.findByText('a.pdf')
+    let resolveMeaning!: (r: FileResult[]) => void
+    b.searchFilesByMeaning.mockImplementation((p: FileSearchParams) => new Promise<FileResult[]>((r) => (p.query === 'ab' ? (resolveMeaning = r) : r([]))))
+    typeInto('ab')
+    await waitFor(() => expect(resolveMeaning).toBeTypeOf('function'), { timeout: 2000 })
+    expect(screen.getByText('a.pdf')).toBeTruthy()
+    expect(screen.queryByText('Looking for related files…')).toBeNull()
+    fireEvent.keyDown(screen.getByLabelText('Search your files'), { key: 'Enter' }) // the list answers “a”, not “ab”
+    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(await screen.findByText('Looking for related files…', undefined, { timeout: 2000 })).toBeTruthy() // slow: stop showing the old answer
+    await act(async () => resolveMeaning([]))
+    expect(screen.getByText('No files match “ab”')).toBeTruthy()
+  })
+
+  it('Enter in the field goes to the first file; Clear search empties it and keeps focus', async () => {
+    b.searchFiles.mockImplementation(async () => ok([file('one.pdf'), file('two.pdf')]))
+    render(<Controlled />)
+    expect(screen.getByText('Ctrl K')).toBeTruthy()
+    typeInto('o')
+    await screen.findByText('one.pdf')
+    const field = screen.getByLabelText('Search your files') as HTMLInputElement
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(document.activeElement).toBe(screen.getByRole('listbox'))
+    expect(screen.getByRole('complementary', { name: 'Details of one.pdf' })).toBeTruthy()
+    expect(b.openFile).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(field.value).toBe('')
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('keeps the detail panel mounted while the selection moves', async () => {
+    b.searchFiles.mockImplementation(async () => ok([file('one.pdf'), file('two.pdf', { reasons: [] })]))
+    render(<Controlled />)
+    typeInto('o')
+    fireEvent.click(await screen.findByRole('option', { name: /one\.pdf/ }))
+    const panel = screen.getByRole('complementary')
+    expect(within(panel).getByText('Why it matched')).toBeTruthy()
+    fireEvent.click(screen.getByRole('option', { name: /two\.pdf/ }))
+    expect(screen.getByRole('complementary', { name: 'Details of two.pdf' })).toBe(panel)
+    expect(within(panel).queryByText('Why it matched')).toBeNull()
   })
 
   it('shows Open disabled with the reason when the file cannot be opened', async () => {
@@ -256,9 +333,19 @@ describe('helpers', () => {
   it('words filters and reasons for people', () => {
     expect(filterLabel({ kind: 'ext', value: 'py' }).text).toBe('.py')
     expect(filterLabel({ kind: 'folder', value: 'C:\\Users\\me\\Documents' })).toEqual({ text: 'Folder: Documents', title: 'C:\\Users\\me\\Documents' })
+    expect(filterLabel({ kind: 'date', after: 1, source: 'from this month' }).text).toBe('Modified: this month')
     expect(reasonLine(file('x', { reasons: ['name-fuzzy'], resembles: 'invoice' }))).toBe('Name has a similar word: “invoice”')
     expect(reasonLine(file('x', { reasons: ['name'], content: 'listed' }))).toBe('Name contains your words · Found by name and details only')
     expect(reasonLine(file('x', { reasons: ['path'], content: 'pending' }))).toBe('Folder name matches · Contents not read yet')
+  })
+
+  it('shortens a folder to start at its indexed folder', () => {
+    expect(relativeDir('D:\\work\\a\\x.pdf', ['D:\\work'])).toBe('work\\a')
+    expect(relativeDir('d:\\WORK\\x.pdf', ['D:\\work\\'])).toBe('work')
+    expect(relativeDir('D:\\work\\a\\b\\x.pdf', ['D:\\work', 'D:\\work\\a'])).toBe('a\\b')
+    expect(relativeDir('D:\\workshop\\x.pdf', ['D:\\work'])).toBe('D:\\workshop')
+    expect(relativeDir('D:\\a\\x.pdf', ['D:\\'])).toBe('D:\\a')
+    expect(relativeDir('C:\\docs\\a\\x.pdf', ['C:\\docs', 'D:\\docs'])).toBe('C:\\docs\\a')
   })
 })
 

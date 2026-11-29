@@ -61,7 +61,19 @@ export function filterLabel(f: FileFilter): { text: string; title?: string } {
         : f.before !== undefined
           ? `before ${day(f.before)}`
           : 'any time'
-  return { text: `${field}: ${f.source ?? range}`, title: f.source ? range : undefined }
+  return { text: `${field}: ${f.source?.replace(/^(?:from|in)\s+/i, '') ?? range}`, title: f.source ? range : undefined }
+}
+
+/** The file's folder, starting at the indexed folder it is in. Full when no root matches or two roots share a name. */
+export function relativeDir(path: string, roots: string[]): string {
+  const { dir } = splitPath(path)
+  const base = roots.map((r) => r.replace(/[\\/]+$/, ''))
+  const inside = (r: string) => r && dir.toLowerCase().startsWith(r.toLowerCase()) && /^([\\/]|$)/.test(dir.slice(r.length))
+  const root = base.filter(inside).sort((a, b) => b.length - a.length)[0]
+  if (!root) return dir
+  const nameOf = (r: string) => splitPath(r).name.toLowerCase()
+  if (base.filter((r) => nameOf(r) === nameOf(root)).length > 1) return dir
+  return splitPath(root).name + dir.slice(root.length)
 }
 
 const REASON_TEXT: Record<Exclude<FileReason, 'name-fuzzy'>, string> = {

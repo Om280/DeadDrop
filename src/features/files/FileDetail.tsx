@@ -2,9 +2,9 @@ import { ArrowUpRight, Copy, FolderOpen, X } from 'lucide-react'
 import { useId } from 'react'
 import { isDesktop } from '../../backend'
 import type { FileResult } from '../../backend/types'
-import { FileGlyph } from '../../components/FileGlyph'
+import { FileTypeLabel } from '../../components/editorial'
 import { Button, IconButton } from '../../components/ui'
-import { formatBytes, formatDate, splitPath } from '../../lib/format'
+import { formatBytes, formatDate } from '../../lib/format'
 import { useNow } from '../../lib/useNow'
 import { Highlighted } from '../search/Results'
 import '../preview/PreviewPanel.css'
@@ -23,16 +23,14 @@ export function FileDetail({ file, onClose }: { file: FileResult; onClose: () =>
   const now = useNow()
   const whyId = useId()
   const blocker = openBlocker(file.path)
-  const { dir } = splitPath(file.path)
   return (
     <aside className="preview fs-detail" aria-label={`Details of ${file.name}`}>
       <header className="preview-head">
-        <FileGlyph family={file.family} ext={file.ext} size={1.25} />
+        <span className="fs-type" aria-hidden="true">
+          <FileTypeLabel ext={file.ext} />
+        </span>
         <div className="preview-title">
           <h2>{file.name}</h2>
-          <p className="mono selectable" title={file.path}>
-            {dir}
-          </p>
         </div>
         <IconButton label="Close details (Esc)" onClick={onClose}>
           <X />
@@ -40,7 +38,7 @@ export function FileDetail({ file, onClose }: { file: FileResult; onClose: () =>
       </header>
 
       <div className="preview-actions">
-        <Button variant="secondary" size="sm" icon={<ArrowUpRight />} onClick={() => void openPath(file.path)} disabled={!!blocker} aria-describedby={blocker ? whyId : undefined}>
+        <Button variant="primary" size="sm" icon={<ArrowUpRight />} onClick={() => void openPath(file.path)} disabled={!!blocker} aria-describedby={blocker ? whyId : undefined}>
           Open
         </Button>
         <Button variant="ghost" size="sm" icon={<FolderOpen />} onClick={() => void revealPath(file.path)} disabled={!isDesktop}>
@@ -56,16 +54,19 @@ export function FileDetail({ file, onClose }: { file: FileResult; onClose: () =>
         </p>
       )}
 
-      <div className="preview-scroll">
-        <section className="preview-section">
-          <h3 className="label">Why it matched</h3>
-          <p>{reasonLine(file) || 'Recent file'}</p>
-          {file.snippet && (
-            <p className="selectable fs-snippet fs-detail-snippet">
-              <Highlighted passage={file.snippet} />
-            </p>
-          )}
-        </section>
+      {/* Keyed: each file starts at the top, while the panel stays mounted and does not slide in again. */}
+      <div key={file.documentId} className="preview-scroll">
+        {(file.reasons.length > 0 || file.snippet) && (
+          <section className="preview-section">
+            <h3 className="label">Why it matched</h3>
+            <p>{reasonLine(file)}</p>
+            {file.snippet && (
+              <p className="selectable fs-snippet fs-detail-snippet">
+                <Highlighted passage={file.snippet} />
+              </p>
+            )}
+          </section>
+        )}
         <section className="preview-section">
           <h3 className="label">Details</h3>
           <dl className="meta">

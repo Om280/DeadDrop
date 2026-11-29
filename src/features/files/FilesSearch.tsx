@@ -3,8 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { searchFiles, searchFilesByMeaning } from '../../backend'
 import type { FileFamily, FileFilter, FileResult, FileSearchResponse } from '../../backend/types'
 import { EmptyState } from '../../components/EmptyState'
-import { FileGlyph } from '../../components/FileGlyph'
-import { Button, Progress } from '../../components/ui'
+import { FileTypeLabel } from '../../components/editorial'
+import { Button, Kbd, Progress } from '../../components/ui'
 import { formatBytes, formatCount, formatDate, splitPath } from '../../lib/format'
 import { useNow } from '../../lib/useNow'
 import { useFolders } from '../library/folders'
@@ -13,9 +13,11 @@ import { Highlighted } from '../search/Results'
 import { FOCUS_SEARCH_EVENT } from '../search/SearchField'
 import { usePreviewLayout } from '../search/usePreviewLayout'
 import { FileDetail } from './FileDetail'
-import { copyPath, DATE_PRESETS, dateFilter, FAMILY_NAME, filterLabel, openPath, reasonLine, revealPath, withManual, type DatePreset } from './fileSearch'
+import { copyPath, DATE_PRESETS, dateFilter, FAMILY_NAME, filterLabel, openPath, reasonLine, relativeDir, revealPath, withManual, type DatePreset } from './fileSearch'
 import './FilesSearch.css'
 
+/** Typing keeps the last listed files up while the meaning search runs, for at most this long once it starts. */
+const HOLD_MS = 600
 const clamp = (i: number, n: number) => Math.max(0, Math.min(n - 1, i))
 const tokenKey = (f: FileFilter) => `${f.kind}:${filterLabel(f).text}`
 const focusVisible = (el: Element) => {
@@ -33,12 +35,13 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const [filters, setFilters] = useState<FileFilter[]>([])
   const [literal, setLiteral] = useState<string[]>([])
   const [datePreset, setDatePreset] = useState<DatePreset | ''>('')
-  const [response, setResponse] = useState<FileSearchResponse | null>(null)
-  const [related, setRelated] = useState<FileResult[]>([])
+  const [response, setResponse] = useState<(FileSearchResponse & { query: string }) | null>(null)
+  const [related, setRelated] = useState<FileResult[] | null>([]) // null: the meaning search has not answered yet
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const fieldRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const tokensRef = useRef<HTMLUListElement>(null)
+  const listed = useRef(false)
   const pendingFocus = useRef<string | null | undefined>(undefined)
 
   // Live search: the previous results stay up until the next response lands; a per-run flag drops stale ones.
@@ -48,15 +51,22 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     const timer = setTimeout(async () => {
       const r = await searchFiles(params)
       if (stale) return
-      setResponse(r)
-      setRelated([])
-      if (r.status !== 'ok' || !input.trim()) return
+      const show = (more: FileResult[] | null) => {
+        setResponse({ ...r, query: input })
+        setRelated(more)
+      }
+      const meaning = r.status === 'ok' && !!r.text.trim() // only filters or a quoted phrase: nothing to compare by meaning
+      const hold = meaning && r.results.length === 0 && listed.current
+      if (!hold) show(meaning ? null : [])
+      if (!meaning) return
       await new Promise((done) => setTimeout(done, 340)) // meaning search starts ~400 ms after typing stops
       if (stale) return
+      const slow = hold ? setTimeout(() => !stale && show(null), HOLD_MS) : undefined
       const more = await searchFilesByMeaning(params)
+      clearTimeout(slow)
       if (stale) return
       const seen = new Set(r.results.map((f) => f.documentId))
-      setRelated(more.filter((f) => !seen.has(f.documentId)))
+      show(more.filter((f) => !seen.has(f.documentId)))
     }, 60)
     return () => {
       clearTimeout(timer)
@@ -78,15 +88,19 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const ok = response?.status === 'ok' ? response : null
   const strong = useMemo(() => ok?.results.filter((f) => f.confidence === 'strong') ?? [], [ok])
   const weak = useMemo(() => ok?.results.filter((f) => f.confidence !== 'strong') ?? [], [ok])
-  const items = useMemo(() => [...strong, ...weak, ...related], [strong, weak, related])
+  const items = useMemo(() => [...strong, ...weak, ...(related ?? [])], [strong, weak, related])
   const index = items.findIndex((f) => f.documentId === selectedId)
   const selected = items[index] ?? null
 
+  useEffect(() => {
+    listed.current = items.length > 0
+  }, [items])
   useEffect(() => {
     if (selectedId) document.getElementById(`file-${selectedId}`)?.scrollIntoView?.({ block: 'nearest' })
   }, [selectedId])
 
   const onInput = (v: string) => {
+    pendingFocus.current = undefined // typing cancels a focus move still waiting on a removed filter
     setInput(v)
     if (!v.trim()) setLiteral([]) // dismissed wordings only apply to the query they came from
   }
@@ -141,8 +155,9 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     }
   }
   const onFieldKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown' && items.length) {
+    if ((e.key === 'ArrowDown' || e.key === 'Enter') && items.length && !e.nativeEvent.isComposing) {
       e.preventDefault()
+      if (response?.query !== input) return // the list still answers the previous words
       if (index < 0) setSelectedId(items[0].documentId)
       listRef.current?.focus()
     } else if (e.key === 'Escape' && !selected && input) {
@@ -168,9 +183,9 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     }
   }
 
-  const query = input.trim()
+  const query = response?.query.trim() ?? '' // the words the shown results answer, not the ones still being typed
   const now = useNow()
-  const row = (f: FileResult) => <FileRow key={f.documentId} file={f} now={now} selected={f.documentId === selectedId} onSelect={() => setSelectedId(f.documentId)} />
+  const row = (f: FileResult) => <FileRow key={f.documentId} file={f} dir={relativeDir(f.path, folderPaths)} now={now} selected={f.documentId === selectedId} onSelect={() => setSelectedId(f.documentId)} />
   const group = (id: string, label: string, list: FileResult[]) => (
     <div key={id} role="group" aria-labelledby={`${uid}-${id}`}>
       <div className="fs-head label" id={`${uid}-${id}`}>
@@ -185,10 +200,11 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   if (response?.status === 'error') announce = 'Search failed'
   else if (ok) {
     const n = ok.results.length
-    announce = n === 0 ? (folders.length === 0 ? 'Nothing is indexed yet' : 'No files found') : ok.truncated ? `Showing the first ${formatCount(n)} files` : `${formatCount(n)} ${n === 1 ? 'file' : 'files'}`
-    if (n && related.length) announce += ` · ${related.length} related by meaning`
+    if (n === 0) announce = related === null ? '' : related.length ? 'No exact matches' : folders.length === 0 ? 'Nothing is indexed yet' : 'No files found'
+    else announce = ok.truncated ? `Showing the first ${formatCount(n)} files` : `${formatCount(n)} ${n === 1 ? 'file' : 'files'}`
+    if (related?.length) announce += ` · ${related.length} related by meaning`
   }
-  const showCount = !!ok && ok.results.length > 0
+  const showCount = !!ok && items.length > 0
 
   let body
   if (!response) {
@@ -214,7 +230,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
         </EmptyState>
       </div>
     )
-  } else if (folders.length === 0 && response.results.length === 0) {
+  } else if (folders.length === 0 && items.length === 0) {
     body = (
       <div className="ws-state">
         <EmptyState
@@ -229,13 +245,21 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
         </EmptyState>
       </div>
     )
-  } else if (response.results.length === 0) {
+  } else if (items.length === 0 && related === null) {
+    body = (
+      <div className="ws-status">
+        <Progress label="Looking for related files" />
+        <span>Looking for related files…</span>
+      </div>
+    )
+  } else if (items.length === 0) {
     const imagesOnly = response.filters.some((f) => f.kind === 'type' && f.value === 'image')
     body = (
       <div className="ws-state">
         <EmptyState title={query ? `No files match “${query}”` : 'No files found'}>
-          <p>Try fewer words, or remove a filter.</p>
-          {imagesOnly && <p>Images are searched by name only until text recognition (OCR) exists.</p>}
+          {query && <p>{tokens.length ? 'Try fewer words, or remove a filter.' : 'Try fewer or different words.'}</p>}
+          {!query && tokens.length > 0 && <p>Remove a filter to see more files.</p>}
+          {imagesOnly && <p>Images are searched by name only: DeadDrop cannot read the text inside them yet.</p>}
         </EmptyState>
       </div>
     )
@@ -257,7 +281,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       >
         {query ? strong.map(row) : strong.length > 0 && group('recent', 'Recent files', strong)}
         {weak.length > 0 && group('weak', 'Weaker matches', weak)}
-        {related.length > 0 && group('related', 'Related by meaning', related)}
+        {!!related?.length && group('related', 'Related by meaning', related)}
       </div>
     )
   }
@@ -285,6 +309,21 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
                 spellCheck={false}
                 autoComplete="off"
               />
+              {input ? (
+                <button
+                  type="button"
+                  className="sf-clear"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    onInput('')
+                    fieldRef.current?.focus()
+                  }}
+                >
+                  <X size={14} strokeWidth={2} aria-hidden="true" />
+                </button>
+              ) : (
+                <Kbd>Ctrl K</Kbd>
+              )}
             </div>
           </div>
         </div>
@@ -348,23 +387,26 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
           )}
         </div>
         <div className="ws-list-scroll">
-          <div role="status" className={`ws-summary fs-count mono ${showCount ? '' : 'sr-only'}`}>
+          <div role="status" className={`ws-summary fs-count ${showCount ? '' : 'sr-only'}`}>
             {announce}
           </div>
           {body}
         </div>
       </div>
       {selected && layout.docked && <div className="ws-resize" {...layout.handle} />}
-      {selected && <FileDetail key={selected.documentId} file={selected} onClose={closeDetail} />}
+      {selected && <FileDetail file={selected} onClose={closeDetail} />}
     </div>
   )
 }
 
-function FileRow({ file, selected, now, onSelect }: { file: FileResult; selected: boolean; now: number; onSelect: () => void }) {
-  const reason = reasonLine(file)
+function FileRow({ file, dir, selected, now, onSelect }: { file: FileResult; dir: string; selected: boolean; now: number; onSelect: () => void }) {
+  // Found by meaning alone: the group heading already says so.
+  const reason = file.reasons.length === 1 && file.reasons[0] === 'semantic' ? '' : reasonLine(file)
   return (
     <div id={`file-${file.documentId}`} role="option" aria-selected={selected} className={`fs-row ${selected ? 'is-selected' : ''} ${file.confidence === 'weak' ? 'is-weak' : ''}`} onClick={onSelect}>
-      <FileGlyph family={file.family} ext={file.ext} />
+      <span className="fs-type" aria-hidden="true">
+        <FileTypeLabel ext={file.ext} />
+      </span>
       <div className="fs-body">
         <div className="fs-title">
           <span className="fs-name">{file.name}</span>
@@ -372,10 +414,12 @@ function FileRow({ file, selected, now, onSelect }: { file: FileResult; selected
             {formatDate(file.modifiedAt, now)} · {formatBytes(file.sizeBytes)}
           </span>
         </div>
-        <div className="fs-path mono" title={file.path}>
-          {splitPath(file.path).dir}
+        <div className="fs-sub">
+          <span className="fs-path mono" title={file.path}>
+            {dir}
+          </span>
+          {reason && <span className="fs-reason">{reason}</span>}
         </div>
-        {reason && <div className="fs-reason">{reason}</div>}
         {file.snippet && (
           <p className="fs-snippet">
             <Highlighted passage={file.snippet} />
