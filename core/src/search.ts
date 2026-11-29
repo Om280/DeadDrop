@@ -10,7 +10,7 @@ export function terms(query: string): string[] {
   return [...new Set((query.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? []).filter((t) => !STOP.has(t)))]
 }
 
-const ftsQuote = (t: string) => `"${t.replace(/"/g, '""')}"`
+export const ftsQuote = (t: string) => `"${t.replace(/"/g, '""')}"`
 
 /** Exact in-memory vector scan. Rebuilt lazily after indexing changes `version`. */
 export class VectorIndex {
@@ -149,11 +149,17 @@ export async function search(
     : []
 
   const nameDocs: number[] = []
-  const exact = db.prepare(`select id from documents where status != 'error' and (lower(name) = ? or lower(substr(name, 1, length(name) - length(ext) - 1)) = ?)`).all(q.toLowerCase(), q.toLowerCase()) as { id: number }[]
+  // '.' to '/' spans exactly the names that continue with an extension, so both lookups stay in the name index.
+  const exact = db
+    .prepare(
+      `select id from documents where status in ('indexed', 'skipped') and name = ? collate nocase
+       union select id from documents where status in ('indexed', 'skipped') and name >= ? || '.' collate nocase and name < ? || '/' collate nocase and length(name) = length(?) + length(ext) + 1`,
+    )
+    .all(q, q, q, q) as { id: number }[]
   nameDocs.push(...exact.map((r) => r.id))
   const nameTerms = [q, ...ts].filter((t) => t.length >= 3)
   if (nameTerms.length) {
-    const rows = db.prepare(`select rowid id from names_fts where names_fts match ? order by bm25(names_fts) limit ${CANDIDATES}`).all(nameTerms.map(ftsQuote).join(' OR ')) as { id: number }[]
+    const rows = db.prepare(`select f.rowid id from names_fts f join documents d on d.id = f.rowid where names_fts match ? and d.status not in ('pending', 'listed') order by bm25(names_fts) limit ${CANDIDATES}`).all(nameTerms.map(ftsQuote).join(' OR ')) as { id: number }[]
     for (const r of rows) if (!nameDocs.includes(r.id)) nameDocs.push(r.id)
   }
 

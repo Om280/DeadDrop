@@ -104,6 +104,33 @@ const MIGRATIONS: string[] = [
     update stats set n = n + (new.vector is not null) - (old.vector is not null) where key = 'embedded';
   end;
   `,
+  // 3: file catalogue. documents now holds every file; status 'pending' is catalogued but not yet read,
+  //    'listed' is a format found by name and details only. uid never changes or gets reused, unlike id.
+  `
+  alter table documents add column uid text;
+  alter table documents add column file_id text;
+  update documents set uid = lower(hex(randomblob(16)));
+  create unique index documents_uid on documents(uid);
+  create index documents_name on documents(name collate nocase);
+  create index documents_modified on documents(modified_at);
+  create index documents_created on documents(created_at);
+  create index documents_family on documents(family, modified_at);
+  create index documents_ext on documents(ext, modified_at);
+  -- Whole words of file names: the vocabulary that fuzzy search corrects against.
+  create virtual table name_words using fts5(name, content='documents', content_rowid='id', tokenize='unicode61 remove_diacritics 2');
+  insert into name_words(name_words) values ('rebuild');
+  create virtual table name_vocab using fts5vocab(name_words, 'row');
+  create trigger words_ai after insert on documents begin
+    insert into name_words(rowid, name) values (new.id, new.name);
+  end;
+  create trigger words_ad after delete on documents begin
+    insert into name_words(name_words, rowid, name) values ('delete', old.id, old.name);
+  end;
+  create trigger words_au after update of name on documents begin
+    insert into name_words(name_words, rowid, name) values ('delete', old.id, old.name);
+    insert into name_words(rowid, name) values (new.id, new.name);
+  end;
+  `,
 ]
 
 export type Stats = { documents: number; indexed: number; skipped: number; errors: number; chunks: number; embedded: number }
@@ -133,7 +160,7 @@ export function countStats(db: DatabaseSync): Stats {
  * With secure_delete on, freed pages are zeroed rather than left readable.
  */
 export function purgeDeleted(db: DatabaseSync): void {
-  db.exec("insert into chunks_fts(chunks_fts) values ('optimize'); insert into names_fts(names_fts) values ('optimize');")
+  db.exec("insert into chunks_fts(chunks_fts) values ('optimize'); insert into names_fts(names_fts) values ('optimize'); insert into name_words(name_words) values ('optimize');")
   db.exec('pragma wal_checkpoint(TRUNCATE)')
 }
 

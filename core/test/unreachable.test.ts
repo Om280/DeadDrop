@@ -26,9 +26,9 @@ vi.mock('node:fs/promises', async (original) => {
         }
       })() as unknown as Dir
     },
-    stat: async (p: string) => {
+    stat: async (p: string, o?: object) => {
       if (broken.stat.has(p)) throw fail('EIO')
-      return fs.stat(p)
+      return fs.stat(p, o)
     },
   }
 })

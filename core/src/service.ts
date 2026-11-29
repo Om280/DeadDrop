@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { answer, type Generator } from './answer.ts'
 import { openDb, purgeDeleted, readStats, type Db } from './db.ts'
 import { loadEmbedder, MODEL } from './embed.ts'
@@ -8,8 +8,10 @@ import { BGE_SMALL, installModel } from './model.ts'
 import { ExtractPool } from './pool.ts'
 import { Jobs, LlmManager, type EngineFactory } from './llm/manager.ts'
 import type { Evidence } from './llm/synthesize.ts'
+import { checkFileSearch, relatedFiles, searchFiles } from './filesearch.ts'
 import { search, VectorIndex } from './search.ts'
 import type { Embedder, IndexState } from './types.ts'
+import { FolderWatcher } from './watcher.ts'
 
 export const VERSION = '0.1.0'
 
@@ -29,7 +31,11 @@ export class Core {
   private vectors = new VectorIndex()
   private progress: Progress | null = null
   private abort: AbortController | null = null
-  private rerun = false
+  /** What to index once the current run ends: these folders, or all of them. */
+  private rerun: Set<string> | 'all' | null = null
+  private watcher: FolderWatcher | null = null
+  /** The user stopped indexing: changes on disk must not restart it, only they can. */
+  private stopped = false
   private lastRun: Progress | null = null
   private pool: ExtractPool | null
   private running: Promise<void> | null = null
@@ -81,38 +87,48 @@ export class Core {
     }
   }
 
-  startIndex(): void {
+  /** Keeps the index current while the app runs. Events only trigger a scan; the scan decides what changed. */
+  watchFolders(): void {
+    this.watcher ??= new FolderWatcher({ reconcile: (roots) => this.stopped || this.startIndex(roots), ignore: resolve(this.dataDir) })
+    this.watcher.setRoots(listFolders(this.db).map((f) => f.path))
+  }
+
+  startIndex(roots?: string[]): void {
+    if (!roots) this.stopped = false
     if (this.abort) {
-      this.rerun = true
+      if (!roots || this.rerun === 'all') this.rerun = 'all'
+      else this.rerun = new Set([...(this.rerun ?? []), ...roots])
       return
     }
     const abort = (this.abort = new AbortController())
-    this.running = indexAll(this.db, { signal: abort.signal, embedder: this.embedder, pool: this.pool, onProgress: (p) => (this.progress = p) })
+    this.running = indexAll(this.db, { signal: abort.signal, embedder: this.embedder, pool: this.pool, roots, dataDir: resolve(this.dataDir), onProgress: (p) => (this.progress = p) })
       .then((p) => {
         this.lastRun = p
+        if (p.changed) this.vectors.version++ // a run that changed nothing must not cost a rebuild
       })
       .catch((e) => {
+        this.vectors.version++
         this.lastRun = { running: false, phase: 'idle', done: 0, total: 0, current: '', issues: [], lastError: String((e as Error).message ?? e) }
       })
       .finally(() => {
-        this.vectors.version++
         this.progress = null
         this.abort = null
         this.running = null
-        if (this.rerun) {
-          this.rerun = false
-          this.startIndex()
-        }
+        const next = this.rerun
+        this.rerun = null
+        if (next) this.startIndex(next === 'all' ? undefined : [...next])
       })
   }
 
   cancelIndex(): void {
-    this.rerun = false
+    this.rerun = null
+    this.stopped = true
     this.abort?.abort()
   }
 
   /** Stops indexing and generation, releases the model, terminates extraction workers and closes the database. */
   async close(): Promise<void> {
+    this.watcher?.close()
     this.jobs.cancelAll()
     await this.llm.close().catch(() => {})
     this.cancelIndex()
@@ -128,7 +144,7 @@ export class Core {
     if (p?.running) return { kind: 'running', phase: p.phase, folders: folders.length, done: p.done, total: p.total, current: p.current }
     if (this.lastRun?.lastError) return { kind: 'error', folders: folders.length, message: this.lastRun.lastError }
     if (folders.some((f) => f.lastScanAt == null)) return { kind: 'pending', folders: folders.length }
-    return { kind: 'ready', folders: folders.length, files: readStats(this.db).indexed }
+    return { kind: 'ready', folders: folders.length, files: readStats(this.db).documents }
   }
 
   status() {
@@ -192,11 +208,13 @@ export class Core {
         return this.status()
       case 'folders.add': {
         const f = await addFolder(this.db, str('path'))
+        if (this.watcher) this.watchFolders()
         this.startIndex()
         return f
       }
       case 'folders.remove':
         removeFolder(this.db, str('path'))
+        if (this.watcher) this.watchFolders()
         this.vectors.version++
         return true
       case 'exclusions.add':
@@ -219,6 +237,10 @@ export class Core {
         return this.problems()
       case 'search':
         return this.search(str('query').slice(0, 500))
+      case 'files.search':
+        return searchFiles(this.db, checkFileSearch(params))
+      case 'files.semantic':
+        return relatedFiles(this.db, checkFileSearch(params), this.embedder, this.vectors)
       case 'answer':
         return this.answer(str('query').slice(0, 500))
       case 'llm.status':

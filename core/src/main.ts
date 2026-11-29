@@ -20,6 +20,7 @@ const httpPort = arg('--http')
 
 const core = new Core(dataDir)
 void core.loadModelOffline().then(() => core.startIndex()) // catch up with changes made while closed
+core.watchFolders()
 
 let closing = false
 async function shutdown(code = 0) {
