@@ -102,7 +102,7 @@
   right: 0;
   padding: 6px;
   border-radius: var(--radius-3);
-  background: var(--input);
+  background: var(--paper);
   box-shadow: var(--shadow-overlay);
   transform-origin: top center;
   --shift: -4px;
@@ -136,6 +136,9 @@
 .sf-option.is-active {
   background: var(--color-bg-3);
   color: var(--color-text-1);
+}
+.sf-option.is-active .sf-when {
+  color: var(--ink-2);
 }
 .sf-option.is-active svg {
   color: var(--color-text-2);

@@ -26,7 +26,8 @@
   gap: var(--space-4);
 }
 .gen-bar .segmented {
-  overflow: hidden;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .gen-bar .segmented-item {
   padding-inline: 10px;
@@ -39,24 +40,6 @@
 }
 .gen-bar .segmented-item:focus-visible {
   outline-offset: -2px;
-}
-.gen-more select {
-  width: 64px;
-  min-width: 0;
-}
-.gen-more select:disabled {
-  color: var(--ink-2);
-  cursor: not-allowed;
-}
-@container list (min-width: 821px) {
-  .gen-more {
-    display: none;
-  }
-}
-@container list (max-width: 820px) {
-  .gen-bar .is-extra {
-    display: none;
-  }
 }
 .gen-model {
   font: var(--t-mark);
@@ -217,8 +200,7 @@
   .gen-bar .segmented {
     outline: 1px solid ButtonText;
   }
-  .gen-bar .segmented-item:disabled,
-  .gen-more select:disabled {
+  .gen-bar .segmented-item:disabled {
     color: GrayText;
   }
 }

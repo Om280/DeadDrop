@@ -99,15 +99,11 @@
   min-width: 0;
   display: flex;
   gap: var(--space-2);
-}
-/* Out of room, a filter drops the start of its words (the value is the tail), never its button. */
-.fs-token > span {
-  direction: rtl;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-x: auto; /* out of room the strip scrolls; a chip never loses the end of its words */
+  scrollbar-width: none;
 }
 .fs-token {
-  min-width: 76px;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -223,8 +219,8 @@
 }
 .fs-list:focus-visible .fs-row.is-selected,
 .results:focus-visible .fs-row.is-selected {
-  outline: 1px solid var(--signal);
-  outline-offset: -1px;
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
 }
 .fs-type {
   grid-area: type;
@@ -282,6 +278,11 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+.fs-snippet.is-plain,
+.fs-group.is-related .fs-snippet,
+.fs-detail-snippet.is-related {
+  font: var(--t-small); /* code, data and meaning matches are not quoted prose */
 }
 .fs-snippet mark,
 .fs-name mark {
@@ -389,8 +390,6 @@
   padding-block: 9px;
 }
 .is-contents .fs-group.is-recent .fs-name {
-  font: var(--t-heading);
-  font-synthesis: none;
   padding-bottom: 2px;
 }
 .is-contents .fs-group.is-recent .fs-meta {
@@ -405,10 +404,6 @@
 }
 .is-contents .fs-group.is-recent .fs-meta > span + span::before {
   content: none;
-}
-/* A repeated date is said once. Still there for screen readers, and on the row in hand. */
-.fs-meta > .is-same {
-  opacity: 0;
 }
 .is-contents .fs-reason,
 .is-contents .fs-group.is-recent .fs-snippet {
@@ -457,9 +452,7 @@
   opacity: 0.45;
 }
 .fs-row.is-over .fs-meta,
-.fs-row.is-selected .fs-meta,
-.is-contents .fs-row.is-over .fs-meta > span,
-.is-contents .fs-row.is-selected .fs-meta > span {
+.is-contents .fs-row.is-over .fs-meta > span {
   opacity: 0;
 }
 
@@ -566,7 +559,7 @@
   }
 }
 
-@media (max-height: 799px) {
+@media (max-height: 840px) {
   .fs-row {
     padding-block: var(--row);
   }
@@ -707,8 +700,7 @@
   margin: var(--space-1) 0 0;
   padding-left: var(--space-4);
   border-left: 1px dashed var(--rule-strong);
-  font: var(--t-quote);
-  font-synthesis: none;
+  font: var(--t-small);
   color: var(--ink);
 }
 .fs-pair dd + dt {
@@ -771,12 +763,14 @@
   .fs-select select:focus-visible,
   .fs-token button:focus-visible,
   .ws-modebar .segmented-item:focus-visible,
-  .fs-list:focus-visible .fs-row.is-selected {
+  .fs-list:focus-visible .fs-row.is-selected,
+  .results:focus-visible .fs-row.is-selected {
     outline: 3px solid Highlight;
     outline-offset: 1px;
   }
   .fs-token button:focus-visible,
-  .fs-list:focus-visible .fs-row.is-selected {
+  .fs-list:focus-visible .fs-row.is-selected,
+  .results:focus-visible .fs-row.is-selected {
     outline-offset: -3px;
   }
 }

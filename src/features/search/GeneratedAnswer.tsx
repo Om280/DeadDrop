@@ -17,9 +17,6 @@ const MODES: [AnswerMode | 'auto', string][] = [
   ['overview', 'Topic overview'],
 ]
 
-/** The first ones keep their place on the line; in a narrow column the rest wait in the menu at its end (6.1). */
-const ALWAYS = 4
-
 const PHASE: Record<GenerationJob['state'], string> = {
   retrieving: 'Selecting evidence',
   loading: 'Loading the model',
@@ -69,6 +66,7 @@ export function GeneratedAnswer({ query, onCite, onDone }: { query: string; onCi
   const [job, setJob] = useState<GenerationJob | null>(null)
   const [showRejected, setShowRejected] = useState(false)
   const current = useRef<string | null>(null)
+  const group = useRef<HTMLDivElement>(null)
   const thumb = useIndicator('[aria-checked="true"]', mode)
 
   useEffect(() => {
@@ -101,6 +99,13 @@ export function GeneratedAnswer({ query, onCite, onDone }: { query: string; onCi
     onDone?.(liveDone)
   }, [liveDone, onDone])
 
+  // The style bar scrolls sideways when narrow; keep the chosen style visible.
+  useEffect(() => {
+    const el = group.current?.querySelector<HTMLElement>('[aria-checked="true"]')
+    const g = group.current
+    if (el && g) g.scrollLeft = Math.max(0, el.offsetLeft + el.offsetWidth / 2 - g.clientWidth / 2)
+  }, [mode, llm])
+
   if (!llm) return null
   if (!usable) {
     return (
@@ -122,37 +127,30 @@ export function GeneratedAnswer({ query, onCite, onDone }: { query: string; onCi
   const r = live?.result
   const model = llm.models.find((m) => m.id === llm.active)
 
+  const OUTCOME: Record<string, string> = { done: 'Answer ready', abstained: 'No answer written', error: 'The local model could not answer', cancelled: 'Stopped' }
+  const announce = live ? (OUTCOME[live.state] ?? PHASE[live.state]) : 'Selecting evidence'
+
   return (
     <div className="gen">
+      <p className="sr-only" role="status">
+        {announce}
+      </p>
       <div className="gen-bar">
         <div className="gen-style">
-          <div className="segmented" role="radiogroup" aria-label="Answer style">
+          <div ref={group} className="segmented" role="radiogroup" aria-label="Answer style">
             <span ref={thumb} className="segmented-thumb" aria-hidden="true" />
-            {MODES.map(([m, label], i) => (
-              <button key={m} role="radio" aria-checked={mode === m} className={`segmented-item ${i >= ALWAYS && mode !== m ? 'is-extra' : ''}`} onClick={() => setMode(m)} disabled={!!busy && mode !== m}>
+            {MODES.map(([m, label]) => (
+              <button key={m} role="radio" aria-checked={mode === m} className="segmented-item" onClick={() => setMode(m)} disabled={!!busy && mode !== m}>
                 {label}
               </button>
             ))}
           </div>
-          <label className="fs-select gen-more">
-            <span className="sr-only">More answer styles</span>
-            <select value="" onChange={(e) => setMode(e.target.value as AnswerMode)} disabled={busy}>
-              <option value="">More</option>
-              {MODES.slice(ALWAYS)
-                .filter(([m]) => m !== mode)
-                .map(([m, label]) => (
-                  <option key={m} value={m}>
-                    {label}
-                  </option>
-                ))}
-            </select>
-          </label>
         </div>
         <span className="gen-model">{model?.name}</span>
       </div>
 
       {busy && (
-        <div className="gen-progress" role="status">
+        <div className="gen-progress">
           <Progress label="Writing the answer" />
           <span>
             {live ? PHASE[live.state] : 'Selecting evidence'}

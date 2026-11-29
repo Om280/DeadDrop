@@ -31,7 +31,7 @@
   letter-spacing: var(--tracking-display);
   font-synthesis: none;
 }
-@media (max-height: 799px) {
+@media (max-height: 840px) {
   .masthead {
     padding-bottom: var(--space-2);
   }

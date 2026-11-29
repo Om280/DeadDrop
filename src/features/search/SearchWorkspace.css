@@ -79,7 +79,7 @@
   color: var(--ash);
   text-wrap: pretty;
 }
-@media (max-height: 799px) {
+@media (max-height: 840px) {
   .ws-band {
     padding-bottom: var(--space-2);
   }

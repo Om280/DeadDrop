@@ -184,4 +184,21 @@ table {
   .index-state-dot {
     background: CanvasText !important;
   }
+  /* Last, so a focused selected control looks different from the same control at rest. */
+  .nav-item.is-active:focus-visible,
+  .segmented-item[aria-checked='true']:focus-visible,
+  [role='radio'][aria-checked='true']:focus-visible,
+  .is-selected:focus-visible,
+  .fs-list:focus-visible .fs-row.is-selected,
+  .results:focus-visible .fs-row.is-selected {
+    outline: 4px double CanvasText !important;
+    outline-offset: -4px !important;
+  }
+  .ws-resize:focus-visible::after {
+    background: Highlight !important;
+  }
+  .sf-option.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

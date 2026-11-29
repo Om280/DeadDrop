@@ -109,13 +109,29 @@ describe('GeneratedAnswer', () => {
     await waitFor(() => expect(rpc.calls).toContainEqual(['generate.start', { query: 'compare bias', mode: 'simple' }]))
   })
 
-  it('offers the styles that do not fit the line in a menu', async () => {
+  it('has no native menu: every style is a radio, and arrow keys start nothing', async () => {
     rpc.status = status('installed')
     rpc.job = done
     render(<GeneratedAnswer query="compare bias" onCite={() => {}} />)
     await screen.findByText('Forward and reverse bias')
-    fireEvent.change(screen.getByLabelText('More answer styles'), { target: { value: 'overview' } })
-    await waitFor(() => expect(rpc.calls).toContainEqual(['generate.start', { query: 'compare bias', mode: 'overview' }]))
-    expect(screen.getByRole('radio', { name: 'Topic overview' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Topic overview' })).toBeTruthy()
+    const before = rpc.calls.length
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Explain simply' }), { key: 'ArrowDown' })
+    expect(rpc.calls.length).toBe(before)
+  })
+
+  it('announces phase and outcome only, in one persistent status', async () => {
+    rpc.status = status('ready')
+    rpc.job = { id: 'job-1', query: 'q', mode: 'detailed', state: 'generating', tokens: 42 } satisfies GenerationJob
+    const { unmount } = render(<GeneratedAnswer query="q" onCite={() => {}} />)
+    await screen.findByText(/Writing · 42 tokens/)
+    const live = screen.getByRole('status')
+    expect(live.textContent).toBe('Writing')
+    unmount()
+    rpc.job = done
+    render(<GeneratedAnswer query="compare bias" onCite={() => {}} />)
+    await screen.findByText('Forward and reverse bias')
+    expect(screen.getByRole('status').textContent).toBe('Answer ready')
   })
 })

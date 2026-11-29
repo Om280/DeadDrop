@@ -21,10 +21,6 @@
   height: 6px;
   border-radius: var(--r-pill);
 }
-/* Working: the dot breathes. At rest it is still. */
-.is-live {
-  animation: fade-in 900ms var(--ease-in-out) infinite alternate;
-}
 .index-figure {
   font: var(--t-heading);
   font-synthesis: none;

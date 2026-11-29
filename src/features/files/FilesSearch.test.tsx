@@ -87,7 +87,7 @@ describe('Files mode', () => {
     expect(await screen.findByText('invoice.pdf')).toBeTruthy()
     expect(lastCall().query).toBe('inv')
     expect(screen.getByText('Name starts with your words')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('1 file')
+    expect(screen.getByRole('status').textContent).toBe('One file')
   })
 
   it('ignores a stale response that arrives late', async () => {
@@ -200,7 +200,7 @@ describe('Files mode', () => {
     expect(screen.getAllByText('fast.pdf')).toHaveLength(1)
     expect(screen.queryByText('Similar in meaning')).toBeNull() // the group heading says it
     expect(screen.getAllByRole('status')).toHaveLength(1)
-    expect(screen.getByRole('status').textContent).toBe('1 file · 1 related by meaning')
+    expect(screen.getByRole('status').textContent).toBe('One file · One related by meaning')
   })
 
   it('lists files found only by meaning instead of saying nothing matches', async () => {
@@ -215,7 +215,7 @@ describe('Files mode', () => {
     await waitFor(() => expect(resolveMeaning).toBeTypeOf('function'), { timeout: 2000 })
     await act(async () => resolveMeaning([file('pn-junction.md', { reasons: ['semantic'] })]))
     expect(within(screen.getByRole('group', { name: 'Related by meaning' })).getByText('pn-junction.md')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('No exact matches · 1 related by meaning')
+    expect(screen.getByRole('status').textContent).toBe('No exact matches · One related by meaning')
   })
 
   it('says nothing matches once the meaning search finds nothing too', async () => {
@@ -364,14 +364,25 @@ describe('rows', () => {
     expect(open.title).toBe('Files of this type are not opened from here')
   })
 
-  it('marks the searched words in a name and says a repeated date once, keeping it for screen readers', async () => {
+  it('marks the searched words in a name and shows every date', async () => {
     b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('budget.pdf'), file('budget-2.pdf')], [], p.query))
     render(<Controlled />)
     const second = await screen.findByRole('option', { name: /budget-2/ })
-    expect(second.querySelector('.is-same')!.textContent).toBeTruthy()
+    expect(second.querySelector('.fs-meta span')!.textContent).toBeTruthy()
     typeInto('budg')
     await waitFor(() => expect(screen.getAllByText('Budg', { exact: false, selector: 'mark' })).toHaveLength(2))
-    expect(screen.getByRole('option', { name: /budget-2\.pdf/ }).querySelector('.is-same')).toBeNull()
+  })
+
+  it('words a single file as One file, and larger counts in digits', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('a.pdf')], [], p.query))
+    render(<Controlled />)
+    typeInto('a')
+    await waitFor(() => expect(screen.getAllByText('One file').length).toBeGreaterThan(0))
+    cleanup()
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('a.pdf'), file('b.pdf')], [], p.query))
+    render(<Controlled />)
+    typeInto('a')
+    await waitFor(() => expect(screen.getAllByText('2 files').length).toBeGreaterThan(0))
   })
 
   it('moves in only rows that were not listed, and at most 8', async () => {
@@ -398,7 +409,7 @@ describe('rows', () => {
     const status = screen.getByRole('status')
     expect(await screen.findByRole('heading', { level: 1, name: 'What are you looking for?' })).toBeTruthy()
     typeInto('a')
-    expect(await screen.findByRole('heading', { level: 1, name: '1 file' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'One file' })).toBeTruthy()
     typeInto('zzz')
     expect(await screen.findByRole('heading', { level: 1, name: 'No files match “zzz”' })).toBeTruthy()
     expect(screen.getByRole('status')).toBe(status)
@@ -512,6 +523,23 @@ describe('mode switch', () => {
     fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() => expect(b.search).toHaveBeenCalledWith('thermal drift'))
     expect(modeStore.get()).toBe('research')
+  })
+})
+
+describe('Research focus and suggestions', () => {
+  it('opens no suggestions from arrival alone, and focus follows a submit into the docked field', async () => {
+    modeStore.set('research')
+    render(<SearchWorkspace info={null} />)
+    const hero = (await screen.findByRole('combobox')) as HTMLInputElement
+    expect(document.activeElement).toBe(hero)
+    expect(hero.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.keyDown(hero, { key: 'ArrowDown' })
+    expect(hero.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.change(hero, { target: { value: 'thermal' } })
+    fireEvent.keyDown(hero, { key: 'Enter' })
+    await waitFor(() => expect(b.search).toHaveBeenCalledWith('thermal'))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('combobox')))
+    expect(screen.getByRole('combobox')).not.toBe(hero)
   })
 })
 

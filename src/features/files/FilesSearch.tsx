@@ -222,14 +222,13 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     setViewing(null)
   }, [setViewing])
   const words = useMemo(() => (ok?.text ?? '').split(/\s+/).filter((w) => w.length > 1), [ok])
-  const row = (f: FileResult, i: number, list: FileResult[]) => (
+  const row = (f: FileResult) => (
     <FileRow
       key={f.documentId}
       file={f}
       words={words}
       dir={relativeDir(f.path, folderPaths)}
       date={formatDate(f.modifiedAt, now)}
-      sameDate={!query && i > 0 && formatDate(list[i - 1].modifiedAt, now) === formatDate(f.modifiedAt, now)}
       selected={f.documentId === selectedId}
       onSelect={select}
     />
@@ -265,8 +264,8 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   else if (ok) {
     const n = ok.results.length
     if (n === 0) announce = related === null ? '' : related.length ? 'No exact matches' : folders.length === 0 ? 'Nothing is indexed yet' : 'No files found'
-    else announce = ok.truncated ? `Showing the first ${formatCount(n)} files` : `${formatCount(n)} ${n === 1 ? 'file' : 'files'}`
-    if (related?.length) announce += ` · ${related.length} related by meaning`
+    else announce = ok.truncated ? `Showing the first ${formatCount(n)} files` : (n === 1 ? 'One file' : `${formatCount(n)} files`)
+    if (related?.length) announce += ` · ${related.length === 1 ? 'One' : related.length} related by meaning`
   }
 
   // The headline says what happened, in the same place and size of space every time, so the field never moves.
@@ -520,7 +519,6 @@ const FileRow = memo(function FileRow({
   words,
   dir,
   date,
-  sameDate,
   selected,
   onSelect,
 }: {
@@ -528,7 +526,6 @@ const FileRow = memo(function FileRow({
   words: string[]
   dir: string
   date: string
-  sameDate: boolean
   selected: boolean
   onSelect: (id: string) => void
 }) {
@@ -553,7 +550,7 @@ const FileRow = memo(function FileRow({
         <bdi dir="ltr">{dir}</bdi>
       </span>
       <span className="fs-meta mono">
-        <span className={sameDate ? 'is-same' : undefined}>{date}</span> <span>{formatBytes(file.sizeBytes)}</span>
+        <span>{date}</span> <span>{formatBytes(file.sizeBytes)}</span>
       </span>
       {reason && (
         <span className="fs-reason">
@@ -563,11 +560,11 @@ const FileRow = memo(function FileRow({
         </span>
       )}
       {file.snippet && (
-        <p className="fs-snippet">
+        <p className={`fs-snippet ${file.family === 'code' || file.family === 'data' ? 'is-plain' : ''}`}>
           <Highlighted passage={file.snippet} />
         </p>
       )}
-      {(over || selected) && <RowActions path={file.path} />}
+      {over && <RowActions path={file.path} />}
     </div>
   )
 })

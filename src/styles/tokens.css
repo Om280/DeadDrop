@@ -154,7 +154,7 @@
   --edge: 72px; /* the hanging margin: file types and icons stand in it, all text starts after it */
   --note: 184px; /* marginalia column */
   --folio: 64px; /* the line above the masthead rule */
-  --band: 112px; /* headline space: fixed, so the field below never moves */
+  --band: 88px; /* headline space: fixed, so the field below never moves */
   --field: 56px; /* the search line */
   --row: 16px; /* space above and below a result */
   --margin-end: var(--margin); /* the list panes widen it where the content width ends */
@@ -226,7 +226,7 @@
   }
 }
 /* Short windows: everything above the results is condensed, by height alone, so typing never moves it. */
-@media (max-height: 799px) {
+@media (max-height: 840px) {
   :root {
     --t-display: 400 40px/1.02 var(--font-serif);
     --folio: 48px;

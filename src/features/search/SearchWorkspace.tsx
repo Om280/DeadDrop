@@ -94,13 +94,19 @@ function ResearchWorkspace({ info, input, setInput }: { info: BackendInfo | null
       setSelectedId(null)
     })
 
+  // Focus goes to the list before the pane goes, so it never falls to BODY.
+  const closePane = () => {
+    listRef.current?.focus()
+    setSelectedId(null)
+  }
+
   const results = response?.status === 'ok' ? response.results : []
   const selected = results.find((r) => r.documentId === selectedId) ?? null
 
   useEffect(() => {
     if (!selected) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) setSelectedId(null)
+      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) closePane()
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -132,7 +138,7 @@ function ResearchWorkspace({ info, input, setInput }: { info: BackendInfo | null
           {headline}
         </div>
         <div className="ws-field">
-          <SearchField size="docked" value={input} onChange={setInput} onSubmit={run} onArrowDownOut={() => listRef.current?.focus()} />
+          <SearchField size="docked" value={input} onChange={setInput} onSubmit={run} autoFocus onArrowDownOut={() => listRef.current?.focus()} />
         </div>
         <div className="ws-list-scroll">
           <ResultsBody
@@ -173,7 +179,7 @@ function ResearchWorkspace({ info, input, setInput }: { info: BackendInfo | null
         </div>
       </div>
       {selected && layout.docked && <div className="ws-resize" {...layout.handle} />}
-      {selected && <PreviewPanel result={selected} initialPage={focusPage} onClose={() => setSelectedId(null)} />}
+      {selected && <PreviewPanel result={selected} initialPage={focusPage} onClose={closePane} />}
     </div>
   )
 }
@@ -298,7 +304,7 @@ function outcome(query: string, response: SearchResponse | null, info: BackendIn
   if (response.status === 'error') return { headline: 'Search failed', note: <p className="mono selectable">{response.message}</p> }
   const n = response.results.length
   if (n === 0) return { headline: `No files match “${query}”`, note: <p>Try describing the topic differently, or search for a phrase you remember from inside the file.</p> }
-  return { headline: `${n} ${n === 1 ? 'file' : 'files'}` }
+  return { headline: n === 1 ? 'One file' : `${n} files` }
 }
 
 function ResultsBody({

@@ -76,7 +76,7 @@ function PreviewBody({ result, initialPage }: { result: SearchResult; initialPag
         <ol className="passages">
           {result.passages.map((p, i) => (
             <li key={i}>
-              <button className={`passage ${p.page !== undefined && p.page === page ? 'is-current' : ''}`} onClick={() => p.page !== undefined && setPage(p.page)}>
+              <button className={`passage ${p.page !== undefined && p.page === page ? 'is-current' : ''}`} aria-current={p.page !== undefined && p.page === page ? 'true' : undefined} onClick={() => p.page !== undefined && setPage(p.page)}>
                 <span className="passage-loc">
                   {locationOf(p) ?? `Passage ${i + 1}`}
                   {p.source === 'ocr' && <span className="passage-ocr">OCR text</span>}

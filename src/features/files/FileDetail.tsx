@@ -105,7 +105,7 @@ export function FileDetail({ file, onClose, onView, back }: { file: FileResult; 
                 ))}
             </ul>
             {file.snippet && (
-              <p className={`selectable fs-snippet fs-detail-snippet ${file.reasons.every((r) => r === 'semantic') ? 'is-related' : ''}`}>
+              <p className={`selectable fs-snippet fs-detail-snippet ${file.family === 'code' || file.family === 'data' ? 'is-plain' : ''} ${file.reasons.every((r) => r === 'semantic') ? 'is-related' : ''}`}>
                 <Highlighted passage={file.snippet} />
               </p>
             )}

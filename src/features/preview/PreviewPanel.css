@@ -144,7 +144,7 @@
   background: var(--ink);
 }
 .passage.is-current::before {
-  width: 3px;
+  width: 4px;
   background: var(--signal);
 }
 .passage:hover .passage-loc {

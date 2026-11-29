@@ -31,6 +31,7 @@ export function SearchField({
   const [dismissed, setDismissed] = useState(false)
   const [active, setActive] = useState(-1)
   const listId = useId()
+  const quiet = useRef(!!autoFocus) // arriving focus alone never opens the menu
 
   const suggestions = useMemo(() => buildSuggestions(value, history), [value, history])
   const open = focused && !dismissed && suggestions.length > 0
@@ -99,7 +100,8 @@ export function SearchField({
           onKeyDown={onKeyDown}
           onFocus={() => {
             setFocused(true)
-            setDismissed(false)
+            setDismissed(quiet.current)
+            quiet.current = false
           }}
           onBlur={() => setFocused(false)}
           autoFocus={autoFocus}
