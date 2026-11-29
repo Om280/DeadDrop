@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowUpRight, Copy, FolderOpen, X } from 'lucide-react'
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { isDesktop } from '../../backend'
-import type { FileResult } from '../../backend/types'
+import type { FileResult, SimilarFilesResult } from '../../backend/types'
 import { FileTypeLabel } from '../../components/editorial'
 import { Button, IconButton } from '../../components/ui'
 import { formatBytes, formatDate } from '../../lib/format'
@@ -25,11 +25,22 @@ export function FileDetail({ file, onClose, onView, back }: { file: FileResult; 
   const now = useNow()
   const whyId = useId()
   const blocker = openBlocker(file.path)
+  const away = !!back
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const followed = useRef('') // the similar file opened from the listed one
+  const [found] = useState(() => new Map<string, SimilarFilesResult>())
   useEffect(() => {
-    // Following a similar file (or going back) removes the button that was pressed; keep focus in the panel.
-    if (document.activeElement === document.body) titleRef.current?.focus()
-  }, [file.documentId])
+    // Following a similar file, or going back, removes the button that was pressed: keep focus in the panel,
+    // on the same entry when going back.
+    if (document.activeElement !== document.body) return
+    const entry = away ? null : scrollRef.current?.querySelector<HTMLElement>(`[data-uid="${followed.current}"]`)
+    ;(entry ?? titleRef.current)?.focus()
+  }, [file.documentId, away])
+  const view = (f: FileResult) => {
+    if (!away) followed.current = f.uid
+    onView(f)
+  }
   return (
     <aside className="preview fs-detail" aria-label={`Details of ${file.name}`}>
       <header className="preview-head">
@@ -72,7 +83,7 @@ export function FileDetail({ file, onClose, onView, back }: { file: FileResult; 
       )}
 
       {/* Keyed: each file starts at the top, while the panel stays mounted and does not slide in again. */}
-      <div key={file.documentId} className="preview-scroll">
+      <div key={file.documentId} ref={scrollRef} className="preview-scroll">
         {(file.reasons.length > 0 || file.snippet) && (
           <section className="preview-section">
             <h3 className="label">Why it matched</h3>
@@ -107,7 +118,7 @@ export function FileDetail({ file, onClose, onView, back }: { file: FileResult; 
             <dd className="mono selectable meta-path">{file.path}</dd>
           </dl>
         </section>
-        {file.content === 'indexed' && <SimilarFiles file={file} onView={onView} />}
+        {file.content === 'indexed' && <SimilarFiles file={file} onView={view} found={found} />}
       </div>
     </aside>
   )

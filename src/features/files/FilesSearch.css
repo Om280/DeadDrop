@@ -222,15 +222,29 @@
   outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
-.fs-similar-note:empty {
-  display: none;
-}
 .fs-similar-note,
 .fs-similar p,
 .fs-similar dt {
   margin-top: var(--space-2);
   font: var(--t-small);
   color: var(--ash);
+}
+.fs-similar-note:empty {
+  margin-top: 0; /* kept rendered: a hidden live region announces nothing */
+}
+.fs-similar h4 {
+  margin: 0;
+}
+.fs-similar .btn {
+  font: var(--t-body-strong);
+  color: var(--ink);
+  padding-inline: var(--space-2);
+}
+.fs-similar dt {
+  font-weight: 500;
+}
+.fs-similar .mono {
+  overflow-wrap: anywhere;
 }
 .fs-similar li {
   padding: var(--space-3) 0;

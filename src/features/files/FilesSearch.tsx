@@ -172,7 +172,9 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const onListKeyDown = (e: KeyboardEvent) => {
     const pick = (i: number) => {
       e.preventDefault()
-      if (items.length) setSelectedId(items[clamp(i, items.length)].documentId)
+      if (!items.length) return
+      setSelectedId(items[clamp(i, items.length)].documentId)
+      setViewing(null)
     }
     if (e.key === 'ArrowDown') pick(index + 1)
     else if (e.key === 'ArrowUp') pick(index - 1)

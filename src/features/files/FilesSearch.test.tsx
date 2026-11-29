@@ -389,15 +389,46 @@ describe('similar files', () => {
     const other = await screen.findByRole('button', { name: 'other.pdf' })
     expect(b.findSimilarFiles).toHaveBeenCalledWith(['notes.pdf'])
     expect(document.activeElement).toBe(find)
-    expect(screen.getByText('Here, page 2')).toBeTruthy()
-    expect(screen.getByText('There, Intro')).toBeTruthy()
-    expect(screen.getByText(/does not mean one supports the other/)).toBeTruthy()
+    expect(screen.getByText('This file, page 2')).toBeTruthy()
+    expect(screen.getByText('Similar file, Intro')).toBeTruthy()
+    expect(screen.getByText(/^1 file alike.*does not mean one supports the other/)).toBeTruthy()
     other.focus()
     fireEvent.click(other)
     const title = screen.getByRole('heading', { name: 'other.pdf' })
     expect(document.activeElement).toBe(title)
-    fireEvent.click(screen.getByRole('button', { name: 'Back to notes.pdf' }))
+    const back = screen.getByRole('button', { name: 'Back to notes.pdf' })
+    back.focus()
+    fireEvent.click(back)
     expect(screen.getByRole('heading', { name: 'notes.pdf' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'other.pdf' })) // where the reader left off
+    expect(b.findSimilarFiles).toHaveBeenCalledTimes(1)
+  })
+
+  it('arrow keys return the pane to the list, so Enter opens the file that is shown', async () => {
+    b.findSimilarFiles.mockResolvedValue({ results: [{ file: file('other.pdf'), explanation: 'x', pairs: [] }] })
+    await open()
+    press()
+    fireEvent.click(await screen.findByRole('button', { name: 'other.pdf' }))
+    expect(screen.getByRole('heading', { name: 'other.pdf' })).toBeTruthy()
+    const list = screen.getByRole('listbox')
+    fireEvent.keyDown(list, { key: 'ArrowDown' }) // already at the end: the selection stays on the same row
+    expect(screen.getByRole('heading', { name: 'notes.pdf' })).toBeTruthy()
+    fireEvent.keyDown(list, { key: 'Enter' })
+    await waitFor(() => expect(b.openFile).toHaveBeenCalledWith('C:\\docs\\notes.pdf'))
+  })
+
+  it('shows a repeated passage once, and paths only for files that share a name', async () => {
+    const pair = { source: { text: 'my words' }, target: { text: 'their words' } }
+    const same = (path: string) => ({ file: file('copy.pdf', { uid: path, documentId: path, path }), explanation: 'x', pairs: [pair] })
+    b.findSimilarFiles.mockResolvedValue({ results: [same('C:\\a\\copy.pdf'), same('C:\\b\\copy.pdf'), { ...same('C:\\c.pdf'), file: file('only.pdf') }] })
+    await open()
+    press()
+    expect(await screen.findByText('C:\\a\\copy.pdf')).toBeTruthy()
+    expect(screen.getByText('C:\\b\\copy.pdf')).toBeTruthy()
+    expect(screen.queryByText('C:\\docs\\only.pdf')).toBeNull()
+    expect(screen.getAllByText('my words')).toHaveLength(1)
+    expect(screen.getAllByText('Same passage as above.')).toHaveLength(2)
+    expect(screen.getByRole('heading', { name: 'only.pdf', level: 4 })).toBeTruthy()
   })
 
   it.each([
