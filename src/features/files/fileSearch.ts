@@ -95,7 +95,9 @@ export function reasonLine(f: FileResult): string {
   const parts = [first(NAME_ORDER), first(TEXT_ORDER), f.reasons.includes('path') && 'path', f.reasons.includes('semantic') && 'semantic'].filter(
     (r): r is FileReason => !!r,
   )
-  const lines = parts.map((r) => (r === 'name-fuzzy' ? (f.resembles ? `Name has a similar word: “${f.resembles}”` : 'Name resembles your words') : REASON_TEXT[r]))
+  // Recognised text is a reading of a picture, which can be wrong; never present it as the file's own words.
+  const text = f.snippet?.source === 'ocr' ? { ...REASON_TEXT, phrase: 'Recognised text has the phrase', content: 'Recognised text has your words', 'content-some': 'Recognised text has some of your words' } : REASON_TEXT
+  const lines = parts.map((r) => (r === 'name-fuzzy' ? (f.resembles ? `Name has a similar word: “${f.resembles}”` : 'Name resembles your words') : text[r]))
   if (!first(TEXT_ORDER)) {
     if (f.content === 'listed') lines.push('Found by name and details only')
     else if (f.content === 'pending') lines.push('Contents not read yet')
@@ -126,3 +128,27 @@ export const copyPath = (path: string) =>
     await navigator.clipboard.writeText(path)
     toast({ tone: 'ok', title: 'Path copied' })
   })
+
+/** Formats the core can draw. Others simply have no picture here. */
+export const hasPreview = (f: FileResult) => ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'pdf'].includes(f.ext)
+
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** The marked line with room around it, kept inside the page. */
+export function around(page: { width: number; height: number }, quad: number[]): Box {
+  const xs = quad.filter((_, i) => i % 2 === 0)
+  const ys = quad.filter((_, i) => i % 2 === 1)
+  const left = Math.min(...xs)
+  const top = Math.min(...ys)
+  const lineH = Math.max(...ys) - top
+  const lineW = Math.max(...xs) - left
+  const w = Math.min(page.width, Math.max(lineW + lineH * 2, lineH * 12))
+  const h = Math.min(page.height, Math.max(lineH * 3, w / 5)) // a long line still gets a strip tall enough to read
+  const inside = (v: number, max: number) => Math.max(0, Math.min(v, max))
+  return { x: inside(left + lineW / 2 - w / 2, page.width - w), y: inside(top + lineH / 2 - h / 2, page.height - h), w, h }
+}

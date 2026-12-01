@@ -44,6 +44,7 @@ describe('recognised text in the index', () => {
   it('an image waits for recognition, then its text is found, marked as recognised, and located', async () => {
     expect(row()).toMatchObject({ status: 'skipped', error: 'Waiting for text recognition', needs_ocr: 1 })
     expect(ocrPending(db, M)).toBe(1)
+    expect(searchFiles(db, { query: 'shot' }).results[0].note).toBe('Waiting for text recognition')
     const r = reading(result('Error 0x80070005', 'Access is denied'))
     expect(await pass(r)).toBe(1)
     expect(r.run).toHaveBeenCalledTimes(1) // the text file was never sent
@@ -51,10 +52,12 @@ describe('recognised text in the index', () => {
     expect(chunks()).toEqual([{ content: 'Error 0x80070005\nAccess is denied', source: 'ocr', page: null, ordinal: 0 }])
     const found = searchFiles(db, { query: 'access denied' }).results[0]
     expect(found).toMatchObject({ name: 'shot.png', reasons: ['content'], snippet: { source: 'ocr' } })
+    expect(searchFiles(db, { query: 'notes' }).results[0]).not.toHaveProperty('note')
     expect(searchFiles(db, { query: 'semiconductors' }).results[0].snippet).not.toHaveProperty('source')
     const [p] = regionsOf(db, found.uid, 'denied')
     expect(p).toMatchObject({ page: 1, width: 800, height: 600 })
-    expect(p.regions.map((x) => [x.text, x.match, x.quad])).toEqual([['Error 0x80070005', false, quad], ['Access is denied', true, quad]])
+    expect(p.regions.map((x) => [x.text, x.match, x.quad])).toEqual([['Error 0x80070005', 0, quad], ['Access is denied', 1, quad]])
+    expect(regionsOf(db, found.uid, 'access denied now')[0].regions[1].match).toBe(2)
     expect(regionsOf(db, '0'.repeat(32), 'x')).toEqual([])
   })
 
@@ -249,9 +252,12 @@ describe('recognition through the service', () => {
       const r = (await core.handle('files.search', { query: 'words' })) as FileSearchOk
       expect(r.results).toHaveLength(2)
       const uid = r.results[0].uid
-      expect(await core.handle('files.regions', { uid, query: 'words' })).toMatchObject([{ regions: [{ match: true }] }])
+      expect(await core.handle('files.regions', { uid, query: 'words' })).toMatchObject([{ regions: [{ match: 1 }] }])
       expect(await core.handle('files.preview', { uid, maxSide: 300 })).toMatchObject({ data: 'x' })
-      expect(host.render).toHaveBeenCalledWith({ path: r.results[0].path, ext: 'png', page: 1, maxSide: 300 })
+      expect(host.render).toHaveBeenCalledWith({ path: r.results[0].path, ext: 'png', page: 1, maxSide: 300 }, expect.any(AbortSignal))
+      const signal = (host.render.mock.calls as unknown[][])[0][1] as AbortSignal
+      await core.handle('files.preview', { uid })
+      expect(signal.aborted).toBe(true) // a newer preview replaces the one before
       for (const p of [{}, { uid: 'x' }, { uid, page: 0 }, { uid, page: 1.5 }]) await expect(core.handle('files.preview', p)).rejects.toThrow(/Invalid parameter/)
       await expect(core.handle('files.preview', { uid: '0'.repeat(32) })).rejects.toThrow(/no longer indexed/)
     } finally {

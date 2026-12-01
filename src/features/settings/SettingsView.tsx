@@ -42,6 +42,7 @@ export function SettingsView({ info }: { info: BackendInfo | null }) {
   const core = useCoreStatus()
   const desktop = info?.runtime === 'tauri' || info?.runtime === 'dev-bridge'
   const model = core?.model
+  const ocr = core?.ocr
   const now = useNow()
   const theme = useStore(themeStore)
   return (
@@ -110,6 +111,51 @@ export function SettingsView({ info }: { info: BackendInfo | null }) {
               Download model ({model.approxMB} MB)
             </Button>
             <span className="set-dim">One-time download from huggingface.co. Everything after runs offline.</span>
+          </div>
+        )}
+      </Group>
+
+      <Group title="Text recognition" note="Reads text in images and scanned pages, so you can find them by what they say. Optional.">
+        <dl className="set-facts">
+          <dt>Model</dt>
+          <dd className="mono">PP-OCRv6 small · ~{ocr?.approxMB ?? 31} MB</dd>
+          <dt>Status</dt>
+          <dd>
+            {!ocr && <span className="set-dim">Needs the desktop app (or the dev bridge).</span>}
+            {ocr?.state === 'ready' && (
+              <span className="set-dim">
+                {ocr.pending ? `Installed · ${formatCount(ocr.pending)} ${ocr.pending === 1 ? 'file' : 'files'} left to read` : 'Installed · nothing left to read'}
+              </span>
+            )}
+            {(ocr?.state === 'missing' || ocr?.state === 'error') && (
+              <>
+                <span className="set-pill">{ocr.state === 'error' ? 'Stopped' : 'Not installed'}</span>
+                <span className="set-dim">{ocr.error ?? 'Images are found by name only until it is installed.'}</span>
+              </>
+            )}
+            {(ocr?.state === 'downloading' || ocr?.state === 'loading') && <span className="set-dim">{`Downloading ${Math.round(ocr.progress ?? 0)}%`}</span>}
+          </dd>
+        </dl>
+        <p className="sr-only" role="status">
+          {ocr?.state === 'downloading' && 'Downloading text recognition'}
+          {ocr?.state === 'ready' && 'Text recognition is installed'}
+          {ocr?.state === 'error' && `Text recognition stopped. ${ocr.error ?? ''}`}
+        </p>
+        {ocr?.state === 'downloading' && <Progress value={(ocr.progress ?? 0) / 100} label="Text recognition download" />}
+        {(ocr?.state === 'missing' || ocr?.state === 'error' || ocr?.state === 'downloading') && (
+          <div className="set-actions">
+            <Button
+              variant="secondary"
+              aria-disabled={ocr.state === 'downloading'} // kept in place, so pressing it does not lose focus
+              onClick={async () => {
+                if (ocr.state === 'downloading') return
+                await call(ocr.state === 'error' ? 'index.start' : 'ocr.install')
+                await refreshStatus()
+              }}
+            >
+              {ocr.state === 'error' ? 'Try again' : `Download text recognition (${ocr.approxMB} MB)`}
+            </Button>
+            {ocr.state !== 'error' && <span className="set-dim">One-time download from huggingface.co. Images are read on this computer, in the background.</span>}
           </div>
         )}
       </Group>

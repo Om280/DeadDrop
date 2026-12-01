@@ -129,8 +129,8 @@ export interface RegionPage {
   page: number
   width: number
   height: number
-  /** Coordinates in the source image's pixels, or page units for a PDF. `match` marks words of the query. */
-  regions: { text: string; confidence: number; quad: number[]; match: boolean }[]
+  /** Coordinates in the source image's pixels, or page units for a PDF. `match` counts the query's words in the line. */
+  regions: { text: string; confidence: number; quad: number[]; match: number }[]
 }
 
 /** Where recognised text sits in the original, so a result can point at the exact place. */
@@ -142,7 +142,7 @@ export function regionsOf(db: Db, uid: string, query: string): RegionPage[] {
   const pages = new Map<number, RegionPage>()
   for (const r of rows) {
     const p = pages.get(r.page) ?? { page: r.page, width: r.w, height: r.h, regions: [] }
-    p.regions.push({ text: r.text, confidence: r.confidence, quad: JSON.parse(r.quad), match: findTerms(r.text, ts).length > 0 })
+    p.regions.push({ text: r.text, confidence: r.confidence, quad: JSON.parse(r.quad), match: ts.filter((t) => findTerms(r.text, [t]).length).length })
     pages.set(r.page, p)
   }
   return [...pages.values()]

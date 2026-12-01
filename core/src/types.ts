@@ -74,6 +74,8 @@ export interface FileResult {
   createdAt: number | null
   /** Content state. Metadata is searchable in all of them. */
   content: 'indexed' | 'pending' | 'skipped' | 'error' | 'listed'
+  /** Why the contents were not read, when they were not. */
+  note?: string
   reasons: FileReason[]
   confidence: 'strong' | 'weak'
   /** For name-fuzzy: the word in the name that resembled the query. */

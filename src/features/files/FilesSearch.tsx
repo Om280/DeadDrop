@@ -484,6 +484,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       {selected && (
         <FileDetail
           file={selected}
+          query={response?.query ?? ''}
           onClose={closeDetail}
           onView={(f) => setViewing({ from: current.documentId, file: f })}
           back={selected === current ? undefined : { name: current.name, go: () => setViewing(null) }}
@@ -560,7 +561,7 @@ const FileRow = memo(function FileRow({
         </span>
       )}
       {file.snippet && (
-        <p className={`fs-snippet ${file.family === 'code' || file.family === 'data' ? 'is-plain' : ''}`}>
+        <p className={`fs-snippet ${file.family === 'code' || file.family === 'data' || file.snippet.source === 'ocr' ? 'is-plain' : ''} ${file.snippet.source === 'ocr' ? 'is-ocr' : ''}`}>
           <Highlighted passage={file.snippet} />
         </p>
       )}

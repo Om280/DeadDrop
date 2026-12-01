@@ -42,6 +42,7 @@ export class Core {
   private ocrHost: OcrHost
   /** Previews have their own process, so one never waits behind a page being read. */
   private previewHost: OcrHost
+  private preview: AbortController | null = null
   private ocrAbort: AbortController | null = null
   private ocrRunning: Promise<void> | null = null
   private ocrCurrent = ''
@@ -326,7 +327,9 @@ export class Core {
         if (d.family !== 'image' && d.ext !== 'pdf') throw new Error('No preview for this kind of file')
         const page = params.page === undefined ? 1 : params.page
         if (!Number.isInteger(page) || (page as number) < 1) throw new Error('Invalid parameter: page')
-        return this.previewHost.render({ path: d.path, ext: d.ext, page: page as number, maxSide: typeof params.maxSide === 'number' ? params.maxSide : 1200 })
+        this.preview?.abort() // only the file being looked at now is worth drawing
+        this.preview = new AbortController()
+        return this.previewHost.render({ path: d.path, ext: d.ext, page: page as number, maxSide: typeof params.maxSide === 'number' ? params.maxSide : 1200 }, this.preview.signal)
       }
       case 'ocr.install':
         void this.installOcr()

@@ -26,6 +26,7 @@ interface Row {
   modified_at: number
   created_at: number | null
   status: FileResult['content']
+  error: string | null
 }
 interface Hit {
   row: Row
@@ -34,7 +35,7 @@ interface Hit {
   resembles?: string
   chunk?: { content: string; page: number | null; source?: string }
 }
-const COLS = 'd.id, d.uid, d.path, d.name, d.ext, d.family, d.size, d.modified_at, d.created_at, d.status'
+const COLS = 'd.id, d.uid, d.path, d.name, d.ext, d.family, d.size, d.modified_at, d.created_at, d.status, d.error'
 const SCORE: Record<FileReason, number> = { 'name-exact': 100, 'name-prefix': 80, name: 60, phrase: 55, path: 45, content: 40, 'name-fuzzy': 25, 'content-some': 15, semantic: 10 }
 /** At or above this a match is strong: every word was found, not just some or something similar. */
 const STRONG = SCORE.content
@@ -92,6 +93,7 @@ function toResult(h: Hit, ts: string[]): FileResult {
     modifiedAt: r.modified_at,
     createdAt: r.created_at,
     content: r.status,
+    ...(r.error ? { note: r.error } : {}),
     // "Starts with" already says "contains", and "all words" already says "some".
     reasons: [...h.reasons].filter((x) => x !== 'content-some' || h.reasons.size === 1).filter((x) => x !== 'name' || !(h.reasons.has('name-exact') || h.reasons.has('name-prefix'))).sort((a, b) => SCORE[b] - SCORE[a]),
     confidence: h.score >= STRONG || !h.reasons.size ? 'strong' : 'weak',

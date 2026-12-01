@@ -67,11 +67,14 @@ export interface FileResult {
   createdAt: number | null
   /** Content state. Metadata is searchable in all of them. */
   content: 'indexed' | 'pending' | 'skipped' | 'error' | 'listed'
+  /** Why the contents were not read, when they were not. */
+  note?: string
   reasons: FileReason[]
   confidence: 'strong' | 'weak'
   /** For name-fuzzy: the word in the name that resembled the query. */
   resembles?: string
-  snippet?: { text: string; highlights: [number, number][]; page?: number }
+  /** `source: 'ocr'` marks text recognised in an image, not text the file contains. */
+  snippet?: { text: string; highlights: [number, number][]; page?: number; source?: 'ocr' }
 }
 
 export interface FileSearchParams {
@@ -109,6 +112,21 @@ export interface SimilarFilesResult {
   reason?: 'no-model' | 'no-text'
 }
 
+/** Recognised lines of one page; `match` counts the query's words in a line. Quads are clockwise corners in the page's own units. */
+export interface RegionPage {
+  page: number
+  width: number
+  height: number
+  regions: { text: string; confidence: number; quad: number[]; match: number }[]
+}
+/** A drawn picture or page: base64 JPEG, `scale` pixels per source unit. */
+export interface SourceImage {
+  data: string
+  width: number
+  height: number
+  scale: number
+}
+
 export type FileSearchResponse = ({ status: 'ok' } & FileSearchOk) | { status: 'unavailable' } | { status: 'error'; message: string }
 
 /** Indexing state as the sidebar shows it. Every variant renders; only real data fills it. */
@@ -134,6 +152,8 @@ export interface CoreStatus {
   folders: CoreFolder[]
   index: IndexState
   model: { state: 'missing' | 'downloading' | 'loading' | 'ready' | 'error'; progress?: number; error?: string; id: string; approxMB: number }
+  /** Text recognition for images and scans. */
+  ocr?: { state: 'missing' | 'downloading' | 'loading' | 'ready' | 'error'; progress?: number; error?: string; id: string; approxMB: number; pending: number; current: string }
   counts: { documents: number; indexed: number; skipped: number; errors: number; chunks: number; embedded: number }
   issues: { path: string; error: string }[]
 }

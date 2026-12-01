@@ -8,8 +8,9 @@ import { useNow } from '../../lib/useNow'
 import { turn } from '../../styles/motion'
 import { Pane } from '../preview/Pane'
 import { Highlighted } from '../search/Results'
-import { FAMILY_NAME, openBlocker, openPath, reasonLine, revealPath } from './fileSearch'
+import { FAMILY_NAME, hasPreview, openBlocker, openPath, reasonLine, revealPath } from './fileSearch'
 import { SimilarFiles } from './SimilarFiles'
+import { SourcePreview } from './SourcePreview'
 import { useCopied } from './useCopied'
 
 const CONTENT_STATE = {
@@ -20,9 +21,9 @@ const CONTENT_STATE = {
   error: 'Could not be read',
 }
 
-/** Detail beside the list. Original-file rendering is not built, so this shows what is known and the file actions. */
+/** Detail beside the list: why it matched, the original picture or page, what is known, and the file actions. */
 /** `back` returns to the listed file after following one of its similar files. */
-export function FileDetail({ file, onClose, onView, back }: { file: FileResult; onClose: () => void; onView: (f: FileResult) => void; back?: { name: string; go: () => void } }) {
+export function FileDetail({ file, query, onClose, onView, back }: { file: FileResult; query: string; onClose: () => void; onView: (f: FileResult) => void; back?: { name: string; go: () => void } }) {
   const now = useNow()
   const whyId = useId()
   const blocker = openBlocker(file.path)
@@ -105,12 +106,13 @@ export function FileDetail({ file, onClose, onView, back }: { file: FileResult; 
                 ))}
             </ul>
             {file.snippet && (
-              <p className={`selectable fs-snippet fs-detail-snippet ${file.family === 'code' || file.family === 'data' ? 'is-plain' : ''} ${file.reasons.every((r) => r === 'semantic') ? 'is-related' : ''}`}>
+              <p className={`selectable fs-snippet fs-detail-snippet ${file.family === 'code' || file.family === 'data' || file.snippet.source === 'ocr' ? 'is-plain' : ''} ${file.snippet.source === 'ocr' ? 'is-ocr' : ''} ${file.reasons.every((r) => r === 'semantic') ? 'is-related' : ''}`}>
                 <Highlighted passage={file.snippet} />
               </p>
             )}
           </section>
         )}
+        {hasPreview(file) && <SourcePreview file={file} query={query} />}
         <section className="preview-section">
           <h3>Details</h3>
           <dl className="meta">
@@ -129,7 +131,7 @@ export function FileDetail({ file, onClose, onView, back }: { file: FileResult; 
               </>
             )}
             <dt>Contents</dt>
-            <dd>{CONTENT_STATE[file.content]}</dd>
+            <dd>{file.content === 'indexed' && file.family === 'image' ? 'Text recognised in the image' : (file.note ?? CONTENT_STATE[file.content])}</dd>
             <dt>Location</dt>
             <dd className="mono selectable meta-path">{file.path}</dd>
           </dl>

@@ -10,6 +10,7 @@ const b = vi.hoisted(() => ({
   searchFiles: vi.fn(),
   searchFilesByMeaning: vi.fn(),
   findSimilarFiles: vi.fn(),
+  sourcePreview: vi.fn(),
   search: vi.fn(),
   openFile: vi.fn(async () => {}),
   revealInFolder: vi.fn(async () => {}),
@@ -22,6 +23,8 @@ vi.mock('../../backend', () => ({
   searchFiles: b.searchFiles,
   searchFilesByMeaning: b.searchFilesByMeaning,
   findSimilarFiles: b.findSimilarFiles,
+  findRegions: async () => [],
+  sourcePreview: b.sourcePreview,
   search: b.search,
   answer: async () => ({ status: 'unavailable', reason: 'browser' }),
   openFile: b.openFile,
@@ -72,6 +75,7 @@ beforeEach(async () => {
   b.searchFilesByMeaning.mockReset().mockResolvedValue([])
   b.search.mockReset().mockResolvedValue({ status: 'ok', results: [], tookMs: 1 })
   b.findSimilarFiles.mockReset()
+  b.sourcePreview.mockReset().mockRejectedValue(new Error('none'))
   b.openFile.mockClear()
   b.revealInFolder.mockClear()
   modeStore.set('files')

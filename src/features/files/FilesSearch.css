@@ -727,6 +727,64 @@
   }
 }
 
+/* ---------- The original picture or page ---------- */
+/* Solid ink means the file's own words; a reading of a picture is dashed. */
+.fs-pane .fs-snippet.is-ocr {
+  border-left: 1px dashed var(--rule-strong);
+}
+.src-fig {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.src-pic {
+  display: block;
+  width: 100%;
+  max-height: 46vh;
+  background: var(--sunken);
+  outline: 1px solid var(--rule);
+}
+.src-pic.is-close {
+  max-height: 30vh;
+}
+.src-wait {
+  aspect-ratio: 16 / 10;
+  background: var(--sunken);
+}
+.src-mark polygon {
+  fill: var(--marker);
+  fill-opacity: 0.2;
+  stroke: var(--bg);
+  stroke-width: 4px;
+}
+.src-mark polygon + polygon {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+}
+.src-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  font: var(--t-small);
+  color: var(--ash);
+}
+.src-lines li + li {
+  margin-top: var(--space-1);
+}
+.src-note:empty {
+  display: none;
+}
+.src-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 1px dashed var(--rule-strong);
+  font: var(--t-small);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Windows High Contrast ---------- */
 @media (forced-colors: active) {
   .fs-token,
@@ -772,5 +830,12 @@
   .fs-list:focus-visible .fs-row.is-selected,
   .results:focus-visible .fs-row.is-selected {
     outline-offset: -3px;
+  }
+  .src-mark polygon {
+    fill: none;
+    stroke: Canvas;
+  }
+  .src-mark polygon + polygon {
+    stroke: CanvasText;
   }
 }

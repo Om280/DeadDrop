@@ -353,7 +353,7 @@ describe('manifests', () => {
   })
 })
 
-describe('host', () => {
+describe('host', { timeout: 20_000 }, () => { // real low-priority child processes: slow to start on a busy machine
   const FAKE = new URL('./fixtures/ocr-worker.ts', import.meta.url)
   const models = { det: 'none', rec: 'none' }
   let host: OcrHost

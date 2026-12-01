@@ -1,6 +1,6 @@
 import { checkOpen } from './openPolicy'
 import { createSupervisor, type CoreHealth } from './supervisor'
-import type { AnswerResponse, BackendInfo, CoreStatus, FileResult, FileSearchOk, FileSearchParams, FileSearchResponse, SearchResponse, SimilarFilesResult } from './types'
+import type { AnswerResponse, BackendInfo, CoreStatus, FileResult, FileSearchOk, FileSearchParams, FileSearchResponse, RegionPage, SearchResponse, SimilarFilesResult, SourceImage } from './types'
 
 export { checkOpen } from './openPolicy'
 
@@ -143,6 +143,16 @@ export async function searchFiles(params: FileSearchParams): Promise<FileSearchR
 /** Indexed files whose passages are closest in meaning to these files'. Throws when the search fails. */
 export function findSimilarFiles(uids: string[]): Promise<SimilarFilesResult> {
   return call<SimilarFilesResult>('files.similar', { uids })
+}
+
+/** Where recognised text sits in an image or scan; lines holding the query's words are marked. */
+export function findRegions(uid: string, query: string): Promise<RegionPage[]> {
+  return call<RegionPage[]>('files.regions', { uid, query })
+}
+
+/** The picture or page itself, drawn small enough for the pane. */
+export function sourcePreview(uid: string, page: number): Promise<SourceImage> {
+  return call<SourceImage>('files.preview', { uid, page, maxSide: 1600 })
 }
 
 /** Files related by meaning, found after the fast results. Empty when no embedding model is loaded. */
