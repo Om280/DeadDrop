@@ -97,7 +97,7 @@ ol {
 .t-title,
 .t-heading,
 .t-quote {
-  font-synthesis: none; /* Instrument Serif has one weight: never fake bold */
+  font-synthesis: none; /* weights come from the type tokens: never fake one */
   text-rendering: optimizeLegibility;
 }
 .t-display {

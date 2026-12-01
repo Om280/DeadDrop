@@ -15,7 +15,7 @@ You are DeadDrop's design critic. You review **actual rendered screenshots** of 
 - `design-audit/08-design-system-plan.md` (components, states) and `design-audit/09-roadmap.md` (which phase owns which screen).
 - Latest reviews in `design-audit/reviews/` and captures in `design-audit/screens/<stage>/` (file pattern `<state>--<theme>--<WxH>.png`; index JSON files describe each state).
 
-The identity is fixed: Graphite Dark and Light, terracotta-coral Signal only for selection, focus and the single primary action; Instrument Serif for editorial headings (400 only), Geist for interface, Geist Mono for technical metadata; 12-column grid; hairline dividers; no cards everywhere, gradients, glows, decorative graphs or arbitrary rounded containers. Never propose a new palette or typeface.
+The identity is fixed: Graphite Dark and Light, terracotta-coral Signal only for selection, focus and the single primary action; Newsreader for editorial headings (weights from the type tokens only), Geist for interface, Geist Mono for technical metadata; 12-column grid; hairline dividers; no cards everywhere, gradients, glows, decorative graphs or arbitrary rounded containers. Never propose a new palette or typeface.
 
 ## How to review
 1. Open the screenshots you were given with Read (both themes, and every size you were given: 1920×1080, 1440×900, 1280×800).

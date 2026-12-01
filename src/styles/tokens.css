@@ -103,15 +103,15 @@
 
 :root {
   /* ---------- Type ---------- */
-  --font-serif: 'Instrument Serif', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-serif: 'Newsreader Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --font-sans: 'Geist Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', 'Cascadia Mono', Consolas, ui-monospace, monospace;
 
-  /* Eight sizes plus one fluid display. No other sizes, no half pixels. Serif has one weight (400). */
-  --t-display: 400 clamp(40px, 2.6vw + 10px, 60px) / 1.02 var(--font-serif);
-  --t-title: 400 28px/1.12 var(--font-serif);
-  --t-heading: 400 21px/1.24 var(--font-serif);
-  --t-quote: italic 400 17px/1.55 var(--font-serif);
+  /* Eight sizes plus one fluid display. No other sizes, no half pixels. Serif weights are set here only. */
+  --t-display: 450 clamp(38px, 2.4vw + 8px, 54px) / 1.06 var(--font-serif);
+  --t-title: 450 28px/1.15 var(--font-serif);
+  --t-heading: 500 20px/1.25 var(--font-serif);
+  --t-quote: italic 400 17px/1.5 var(--font-serif);
   --t-reading: 400 16px/1.6 var(--font-sans);
   --t-body: 400 14px/1.5 var(--font-sans);
   --t-body-strong: 500 14px/1.5 var(--font-sans);
@@ -228,7 +228,7 @@
 /* Short windows: everything above the results is condensed, by height alone, so typing never moves it. */
 @media (max-height: 840px) {
   :root {
-    --t-display: 400 40px/1.02 var(--font-serif);
+    --t-display: 450 38px/1.06 var(--font-serif);
     --folio: 48px;
     --band: 64px;
     --field: 48px;

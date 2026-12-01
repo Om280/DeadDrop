@@ -125,7 +125,7 @@ File-family colours are retired; the file type is shown as a mono extension labe
 
 | Family | Use | Weights | Source & licence |
 |---|---|---|---|
-| **Instrument Serif** | Display, page titles, answer headline, quotations (italic), empty-state questions | 400, 400 italic (the only cuts that exist) | `@fontsource/instrument-serif` 5.3.0, **OFL-1.1**. Not installed yet |
+| **Newsreader** (variable) | Display, page titles, answer headline, quotations (italic), empty-state questions | 450 display and titles, 500 headings, 400 italic | `@fontsource-variable/newsreader` 5.3.0 (installed), **OFL-1.1**. Replaced Instrument Serif on 2026-12-01, the owner's choice |
 | **Geist** (variable) | UI, body, buttons, labels | 400, 500, 600 | `@fontsource-variable/geist` (installed), **OFL-1.1** |
 | **Geist Mono** (variable) | Numbers, paths, sizes, timings, keys, citations | 400, 500 | `@fontsource-variable/geist-mono` (installed), **OFL-1.1** |
 
@@ -133,11 +133,11 @@ All three are bundled locally (no Google Fonts request at runtime; the app is of
 THIRD_PARTY_NOTICES.md through `core/scripts/notices.ts` (it already handles the Geist packages).
 
 Fallback stacks:
-- serif: `"Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif`
+- serif: `"Newsreader Variable", "Iowan Old Style", "Palatino Linotype", Georgia, serif`
 - sans: `"Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif`
 - mono: `"Geist Mono Variable", "Cascadia Mono", Consolas, ui-monospace, monospace`
 
-Because Instrument Serif has only one weight, hierarchy in serif comes from **size and italic only**; never fake bold it
+Hierarchy in serif comes from **size and italic**; its weights are set by the type tokens only, never faked
 (`font-synthesis: none` on serif elements).
 
 ### 4.1 Scale (8 steps + one fluid display)
