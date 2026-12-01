@@ -131,6 +131,29 @@ const MIGRATIONS: string[] = [
     insert into name_words(rowid, name) values (new.id, new.name);
   end;
   `,
+  // 4: recognised text. ocr_key is 'model:content hash' once recognition ran, whatever it found; ocr_regions
+  //    keeps each line with its place in the original. Recognised passages are chunks with source 'ocr'.
+  `
+  alter table documents add column needs_ocr integer not null default 0;
+  alter table documents add column ocr_key text;
+  alter table documents add column ocr_error text;
+  create index documents_ocr on documents(id) where needs_ocr = 1;
+  create table ocr_regions(
+    id integer primary key,
+    document_id integer not null references documents(id) on delete cascade,
+    page integer not null,
+    ordinal integer not null,
+    text text not null,
+    confidence real not null,
+    quad text not null,            -- JSON [x,y × 4], clockwise from top left, in source pixels (PDF: page units)
+    page_width real not null,
+    page_height real not null
+  );
+  create index ocr_regions_document on ocr_regions(document_id, page, ordinal);
+  update documents set status = 'pending' where status = 'listed' and ext in ('webp', 'bmp', 'gif');
+  update documents set needs_ocr = 1, error = 'Waiting for text recognition' where status = 'skipped' and hash is not null and (family = 'image' or error like 'Scanned PDF%');
+  update documents set needs_ocr = 1 where ext = 'pdf' and status = 'indexed' and json_extract(meta_json, '$.textPages') < page_count;
+  `,
 ]
 
 export type Stats = { documents: number; indexed: number; skipped: number; errors: number; chunks: number; embedded: number }

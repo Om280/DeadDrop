@@ -14,6 +14,8 @@ export interface ExtractResult {
   sections: Section[]
   pageCount?: number
   meta?: Record<string, string | number>
+  /** The file holds pictures of text: recognition should read it too. */
+  needsOcr?: boolean
 }
 
 export interface Chunk {
@@ -76,7 +78,8 @@ export interface FileResult {
   confidence: 'strong' | 'weak'
   /** For name-fuzzy: the word in the name that resembled the query. */
   resembles?: string
-  snippet?: { text: string; highlights: [number, number][]; page?: number }
+  /** `source: 'ocr'` marks text recognised in an image, not text the file contains. */
+  snippet?: { text: string; highlights: [number, number][]; page?: number; source?: 'ocr' }
 }
 
 export interface FileSearchParams {

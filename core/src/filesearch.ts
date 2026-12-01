@@ -32,7 +32,7 @@ interface Hit {
   score: number
   reasons: Set<FileReason>
   resembles?: string
-  chunk?: { content: string; page: number | null }
+  chunk?: { content: string; page: number | null; source?: string }
 }
 const COLS = 'd.id, d.uid, d.path, d.name, d.ext, d.family, d.size, d.modified_at, d.created_at, d.status'
 const SCORE: Record<FileReason, number> = { 'name-exact': 100, 'name-prefix': 80, name: 60, phrase: 55, path: 45, content: 40, 'name-fuzzy': 25, 'content-some': 15, semantic: 10 }
@@ -96,7 +96,7 @@ function toResult(h: Hit, ts: string[]): FileResult {
     reasons: [...h.reasons].filter((x) => x !== 'content-some' || h.reasons.size === 1).filter((x) => x !== 'name' || !(h.reasons.has('name-exact') || h.reasons.has('name-prefix'))).sort((a, b) => SCORE[b] - SCORE[a]),
     confidence: h.score >= STRONG || !h.reasons.size ? 'strong' : 'weak',
     ...(h.resembles ? { resembles: h.resembles } : {}),
-    ...(h.chunk ? { snippet: { ...snippet(h.chunk.content, ts, 200), ...(h.chunk.page != null ? { page: h.chunk.page } : {}) } } : {}),
+    ...(h.chunk ? { snippet: { ...snippet(h.chunk.content, ts, 200), ...(h.chunk.page != null ? { page: h.chunk.page } : {}), ...(h.chunk.source === 'ocr' ? { source: 'ocr' as const } : {}) } } : {}),
   }
 }
 
@@ -174,15 +174,15 @@ export function searchFiles(db: Db, params: FileSearchParams): FileSearchOk {
     // Ranking every passage that holds a common word costs far more than it helps, so only the first ones are ranked.
     const rows = db
       .prepare(
-        `select ${COLS}, c.content, c.page, bm25(chunks_fts, 1.0, 0.5) s from chunks_fts cross join chunks c on c.id = chunks_fts.rowid cross join documents d on d.id = c.document_id
+        `select ${COLS}, c.content, c.page, c.source, bm25(chunks_fts, 1.0, 0.5) s from chunks_fts cross join chunks c on c.id = chunks_fts.rowid cross join documents d on d.id = c.document_id
          where chunks_fts match ? ${w.sql} limit ${CANDIDATES}`,
       )
-      .all(match, ...w.args) as unknown as (Row & { content: string; page: number | null; s: number })[]
+      .all(match, ...w.args) as unknown as (Row & { content: string; page: number | null; source: string; s: number })[]
     const kept = rows.filter((r) => phrases.every((p) => hasPhrase(r.content, p))).sort((a, b) => a.s - b.s)
     const best = kept[0]?.s || -1
     for (const r of kept) {
       const h = add(r, reason, 4 * Math.min(1, r.s / best))
-      h.chunk ??= { content: r.content, page: r.page }
+      h.chunk ??= { content: r.content, page: r.page, source: r.source }
     }
   }
   const must = [...quoted, ...ts.map(ftsQuote)]
@@ -264,13 +264,13 @@ export async function relatedFiles(db: Db, params: FileSearchParams, embedder: E
   if (!embedder || !text || phrases.length) return [] // a quoted phrase asks for those words, not for similar ones
   const [qv] = await embedder.embed([text], 'query')
   const w = where(filters)
-  const get = db.prepare(`select ${COLS}, c.content, c.page from chunks c join documents d on d.id = c.document_id where c.id = ? ${w.sql}`)
+  const get = db.prepare(`select ${COLS}, c.content, c.page, c.source from chunks c join documents d on d.id = c.document_id where c.id = ? ${w.sql}`)
   const out = new Map<number, FileResult>()
   const hits = vectors.search(db, embedder.id, qv, 100)
   for (const c of hits) {
     // A level that is close for one query is noise for another, so the rest are held to the best.
     if (c.score < Math.max(embedder.floor, hits[0].score - RELATED_MARGIN)) break
-    const row = get.get(c.id, ...w.args) as unknown as (Row & { content: string; page: number | null }) | undefined
+    const row = get.get(c.id, ...w.args) as unknown as (Row & { content: string; page: number | null; source: string }) | undefined
     if (!row || out.has(row.id)) continue
     const r = toResult({ row, score: SCORE.semantic, reasons: new Set(['semantic']), chunk: row }, terms(text))
     out.set(row.id, { ...r, confidence: c.score >= embedder.strongCosine ? 'strong' : 'weak' })

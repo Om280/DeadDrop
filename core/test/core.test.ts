@@ -62,8 +62,8 @@ describe('extraction', () => {
     expect(r.sections[0].text).toContain('voltage-controlled')
     expect(r.sections[0].text).toContain('Input impedance | low | very high')
   })
-  it('images are skipped with a reason until OCR exists', async () => {
-    await expect(extract(join(root, 'screenshots/zener.png'), 'png', 'image')).rejects.toThrow(/OCR/)
+  it('images are left to text recognition', async () => {
+    expect(await extract(join(root, 'screenshots/zener.png'), 'png', 'image')).toEqual({ sections: [], needsOcr: true })
   })
   it('markdown splits on headings outside code fences', () => {
     const s = markdownSections('# A\none\n```\n# not a heading\n```\n## B\ntwo')
@@ -119,7 +119,7 @@ describe('incremental indexing', () => {
     expect(p.total).toBe(7)
     expect(doc(db, 'pde-notes.md')!.status).toBe('indexed')
     expect(doc(db, 'Lecture 07 - Memory management.pdf')!.page_count).toBe(2)
-    expect(doc(db, 'zener.png')).toMatchObject({ status: 'skipped', error: 'OCR is not implemented yet' })
+    expect(doc(db, 'zener.png')).toMatchObject({ status: 'skipped', error: 'Waiting for text recognition' })
     expect(doc(db, 'scratch.tmp.txt')).toBeUndefined()
     expect(listFolders(db)[0].lastScanAt).not.toBeNull()
   })

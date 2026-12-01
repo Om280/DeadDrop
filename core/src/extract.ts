@@ -7,8 +7,7 @@ export class SkipFile extends Error {}
 export async function extract(path: string, ext: string, family: FileFamily): Promise<ExtractResult> {
   if (ext === 'pdf') return extractPdf(path)
   if (ext === 'docx') return extractDocx(path)
-  // shortcut: images need OCR (tesseract.js, phase 3b); until then they are recorded, not searched by content.
-  if (family === 'image') throw new SkipFile('OCR is not implemented yet')
+  if (family === 'image') return { sections: [], needsOcr: true } // read later, by the recognition pass
   const text = await readText(path)
   if (ext === 'csv') return { sections: csvSections(text) }
   if (family === 'code') return { sections: codeSections(text) }
@@ -111,12 +110,10 @@ async function extractPdf(path: string): Promise<ExtractResult> {
   const info = (await doc.getMetadata().catch(() => null))?.info as Record<string, unknown> | undefined
   const pageCount = doc.numPages
   await task.destroy()
-  // shortcut: scanned pages (no text layer) need OCR (phase 3b); they are counted so the UI can say so.
   const meta: Record<string, string | number> = { textPages }
   if (typeof info?.Title === 'string' && info.Title.trim()) meta.title = info.Title.trim()
   if (typeof info?.Author === 'string' && info.Author.trim()) meta.author = info.Author.trim()
-  if (textPages === 0) throw new SkipFile('Scanned PDF with no text layer (needs OCR)')
-  return { sections, pageCount, meta }
+  return { sections, pageCount, meta, needsOcr: textPages < pageCount }
 }
 
 const decode = (s: string) =>

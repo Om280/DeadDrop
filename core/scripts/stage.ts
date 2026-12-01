@@ -19,7 +19,7 @@ const PRUNE: RegExp[] = [
   /^onnxruntime-node\/bin\/napi-v\d+\/(linux|darwin)(\/|$)/, // other operating systems
   /^onnxruntime-node\/bin\/napi-v\d+\/win32\/arm64(\/|$)/, // other CPU architecture
   /^onnxruntime-node\/bin\/napi-v\d+\/win32\/x64\/(DirectML|dxcompiler|dxil)\.dll$/, // GPU providers; DeadDrop runs on CPU
-  /^@napi-rs(\/|$)/, // canvas: pdf.js loads it only to render pages, inside a try/catch
+  /^@napi-rs\/canvas-(?!win32-x64-msvc)/, // image decoding for other platforms
   /^@node-llama-cpp\/(win-arm64|win-x64-cuda|win-x64-cuda-ext|linux-.*|mac-.*)(\/|$)/, // llama.cpp builds for other platforms and CUDA; Windows x64 ships CPU + Vulkan
   /^node-llama-cpp\/(llama|templates)(\/|$)/, // llama.cpp sources for building from source; never used (build: 'never')
   /^pdfjs-dist\/(build|web|types|image_decoders)(\/|$)/, // non-legacy and viewer builds; Node uses legacy/build
