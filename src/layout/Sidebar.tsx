@@ -4,6 +4,7 @@ import type { Route } from '../app/routes'
 import { Mark } from '../brand/Mark'
 import { Kbd } from '../components/ui'
 import { IndexStatus } from '../features/library/IndexStatus'
+import { useIndicator } from '../styles/motion'
 import './Sidebar.css'
 
 interface Item {
@@ -59,10 +60,12 @@ export function Sidebar({
       </li>
     )
   }
+  const marker = useIndicator('.nav-item.is-active', route.name)
   const [runtime, runtimeTip] = RUNTIME[info?.runtime ?? 'browser']
 
   return (
     <nav className="sidebar" aria-label="Main">
+      <span ref={marker} className="nav-marker" aria-hidden="true" />
       <div className="sidebar-top">
         <div className="brand">
           <Mark size={18} title="DeadDrop" />

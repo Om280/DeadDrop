@@ -4,6 +4,7 @@ import { call } from '../../backend'
 import type { AnswerMode, Citation, Claim, GenerationJob, GroundedAnswer, LlmStatus } from '../../backend/types'
 import { RichText } from '../../components/RichText'
 import { Button, Progress } from '../../components/ui'
+import { useIndicator } from '../../styles/motion'
 import './GeneratedAnswer.css'
 
 const MODES: [AnswerMode | 'auto', string][] = [
@@ -38,7 +39,7 @@ function Cite({ n, citations, onCite }: { n: number; citations: Citation[]; onCi
   if (!c) return null
   const where = c.page != null ? `p. ${c.page}` : (c.heading ?? '')
   return (
-    <button className="cite mono" onClick={() => onCite(c)} aria-label={`Source ${n}: ${c.name}${where ? `, ${where}` : ''}`} title={`${c.name}${where ? ` · ${where}` : ''}`}>
+    <button className="citation" onClick={() => onCite(c)} aria-label={`Source ${n}: ${c.name}${where ? `, ${where}` : ''}`} title={`${c.name}${where ? ` · ${where}` : ''}`}>
       {n}
     </button>
   )
@@ -65,6 +66,8 @@ export function GeneratedAnswer({ query, onCite, onDone }: { query: string; onCi
   const [job, setJob] = useState<GenerationJob | null>(null)
   const [showRejected, setShowRejected] = useState(false)
   const current = useRef<string | null>(null)
+  const group = useRef<HTMLDivElement>(null)
+  const thumb = useIndicator('[aria-checked="true"]', mode)
 
   useEffect(() => {
     void call<LlmStatus>('llm.status').then(setLlm, () => setLlm(null))
@@ -96,6 +99,13 @@ export function GeneratedAnswer({ query, onCite, onDone }: { query: string; onCi
     onDone?.(liveDone)
   }, [liveDone, onDone])
 
+  // The style bar scrolls sideways when narrow; keep the chosen style visible.
+  useEffect(() => {
+    const el = group.current?.querySelector<HTMLElement>('[aria-checked="true"]')
+    const g = group.current
+    if (el && g) g.scrollLeft = Math.max(0, el.offsetLeft + el.offsetWidth / 2 - g.clientWidth / 2)
+  }, [mode, llm])
+
   if (!llm) return null
   if (!usable) {
     return (
@@ -117,23 +127,32 @@ export function GeneratedAnswer({ query, onCite, onDone }: { query: string; onCi
   const r = live?.result
   const model = llm.models.find((m) => m.id === llm.active)
 
+  const OUTCOME: Record<string, string> = { done: 'Answer ready', abstained: 'No answer written', error: 'The local model could not answer', cancelled: 'Stopped' }
+  const announce = live ? (OUTCOME[live.state] ?? PHASE[live.state]) : 'Selecting evidence'
+
   return (
     <div className="gen">
+      <p className="sr-only" role="status">
+        {announce}
+      </p>
       <div className="gen-bar">
-        <div className="gen-modes" role="radiogroup" aria-label="Answer style">
-          {MODES.map(([m, label]) => (
-            <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? 'is-on' : ''} onClick={() => setMode(m)} disabled={!!busy && mode !== m}>
-              {label}
-            </button>
-          ))}
+        <div className="gen-style">
+          <div ref={group} className="segmented" role="radiogroup" aria-label="Answer style">
+            <span ref={thumb} className="segmented-thumb" aria-hidden="true" />
+            {MODES.map(([m, label]) => (
+              <button key={m} role="radio" aria-checked={mode === m} className="segmented-item" onClick={() => setMode(m)} disabled={!!busy && mode !== m}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-        <span className="mono gen-model">{model?.name}</span>
+        <span className="gen-model">{model?.name}</span>
       </div>
 
       {busy && (
-        <div className="gen-progress" role="status">
+        <div className="gen-progress">
           <Progress label="Writing the answer" />
-          <span className="mono">
+          <span>
             {live ? PHASE[live.state] : 'Selecting evidence'}
             {live?.state === 'generating' && live.tokens ? ` · ${live.tokens} tokens` : ''}
           </span>
@@ -201,7 +220,7 @@ export function GeneratedAnswer({ query, onCite, onDone }: { query: string; onCi
             <ol className="gen-claims">
               {r.claims.map((c, i) => (
                 <li key={i} className={`gen-claim is-${c.kind}`}>
-                  <span className="gen-kind mono" title={c.kind === 'stated' ? 'Stated directly in the cited source' : 'Drawn from several passages; read the sources'}>
+                  <span className="gen-kind" title={c.kind === 'stated' ? 'Stated directly in the cited source' : 'Drawn from several passages; read the sources'}>
                     {c.kind === 'stated' ? 'Stated' : 'Inferred'}
                   </span>
                   <p>
@@ -217,7 +236,7 @@ export function GeneratedAnswer({ query, onCite, onDone }: { query: string; onCi
               <ClaimText c={r.conclusion} citations={r.citations} onCite={onCite} />
             </p>
           )}
-          <footer className="gen-foot mono">
+          <footer className="gen-foot">
             <span>
               {r.stats.evidence} passages · {r.stats.documents} {r.stats.documents === 1 ? 'document' : 'documents'} · {(r.stats.ms / 1000).toFixed(1)} s
               {r.stats.verified ? ' · claims re-checked' : ' · re-check unavailable'}

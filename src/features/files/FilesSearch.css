@@ -1,63 +1,109 @@
-/* Files mode. Everything is scoped to .fs-pane (or the mode bar) so Research is untouched. */
+/* Files mode, and the rows and notes Research shares with it. */
 
-/* ---------- Layout ---------- */
-.fs-pane .ws-docked .sf,
-.fs-pane .fs-filters {
-  max-width: 796px;
+/* ---------- Layout: types and icons hang in the margin (--edge); every word starts on one edge after it ---------- */
+.fs-pane .ws-list-scroll {
+  scroll-padding-bottom: var(--space-12); /* the keys line */
 }
-.fs-pane .ws-summary.fs-count {
-  padding-left: var(--space-3);
+.ws-band > .progress {
+  position: absolute;
+  height: 2px; /* it sweeps the masthead rule */
+  top: -2px;
+  left: 0;
+  right: 0;
+  animation: fade-in var(--dur-2) var(--ease-out) var(--delay-wait) backwards;
 }
-.fs-pane .ws-state,
-.fs-pane .ws-status {
-  padding-left: calc(var(--space-3) + 40px + var(--space-3)); /* the file names' left edge */
-}
-.fs-pane .ws-summary.fs-count,
-.fs-pane .ws-status {
-  font: var(--t-small);
-}
-.preview.fs-detail .preview-actions {
-  flex-wrap: wrap;
-}
-
-/* ---------- Filters ---------- */
-.fs-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  padding: 0 var(--space-6) var(--space-3) var(--space-4);
-}
-.fs-select {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font: var(--t-small);
+.fs-took {
+  flex: none;
+  padding-bottom: 6px;
+  font: var(--t-mark);
   color: var(--ash);
 }
-.fs-select select {
-  max-width: 180px;
-  height: 28px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--r-1);
-  background: var(--input);
-  box-shadow: inset 0 0 0 1px var(--rule-strong);
+/* Nothing to list: the plane the files would lie on says why, in serif, and what to do. */
+.fs-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-8) var(--margin) var(--space-10) calc(var(--margin) + var(--edge));
+  background: var(--paper);
+  border-block: 1px solid var(--rule);
+  font: var(--t-reading);
+  color: var(--ink-2);
+  animation: rise-in var(--dur-2) var(--ease-out);
+}
+.fs-note > p {
+  max-width: var(--measure);
+}
+.fs-note > p:first-child:not(.mono) {
+  font: var(--t-heading);
+  font-synthesis: none;
   color: var(--ink);
 }
-.fs-select select:hover {
-  box-shadow: inset 0 0 0 1px var(--ash);
+/* ---------- Filters ---------- */
+.fs-filters {
+  position: relative; /* a removed filter fades out inside it */
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: calc(var(--row) - 4px) var(--margin-end) var(--row) calc(var(--margin) + var(--edge)); /* one line, always: filters come and go without moving the list */
+}
+.fs-select {
+  position: relative;
+  flex: none;
+  font: var(--t-small);
+}
+.fs-select select {
+  appearance: none;
+  min-width: 96px;
+  max-width: 150px;
+  height: 28px;
+  padding: 0 20px 0 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+.fs-select option {
+  background: var(--paper);
+  color: var(--ink);
+}
+.fs-select::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 10px;
+  width: 5px;
+  height: 5px;
+  border: solid var(--ink-2);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform var(--dur-1) var(--ease-out);
+  pointer-events: none;
+}
+.fs-select:hover::after {
+  transform: translateY(2px) rotate(45deg);
+}
+.fs-select select:hover,
+.fs-select select:focus-visible {
+  border-bottom-color: var(--ink);
 }
 .fs-select select:focus-visible {
   outline: 2px solid var(--signal);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 .fs-tokens {
+  flex: 1;
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
+  overflow-x: auto; /* out of room the strip scrolls; a chip never loses the end of its words */
+  scrollbar-width: none;
 }
 .fs-token {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -67,8 +113,12 @@
   background: var(--mineral-wash);
   font: var(--t-small);
   color: var(--ink);
+  white-space: nowrap;
+  animation: rise-in var(--dur-2) var(--ease-out);
 }
 .fs-token button {
+  flex: none;
+  position: relative;
   display: grid;
   place-items: center;
   width: 24px;
@@ -80,203 +130,647 @@
   background: var(--sunken);
   color: var(--ink);
 }
+.fs-token button:active svg {
+  transform: scale(0.85);
+}
 .fs-token button:focus-visible {
   outline: 2px solid var(--signal);
   outline-offset: -2px; /* inside the chip, clear of its text */
 }
 
-/* ---------- Results ---------- */
+/* ---------- Results: rows run edge to edge, their contents on the grid ---------- */
 .fs-list {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
+  padding-bottom: var(--space-14); /* the keys line lies over it */
   outline: none;
-}
-.fs-head {
-  padding: var(--space-4) var(--space-3) var(--space-1);
-  color: var(--ash);
-}
-.fs-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--rule);
-  cursor: default;
-}
-.fs-row:hover {
-  background: var(--paper);
-}
-.fs-row.is-selected {
-  background: var(--signal-wash);
-  box-shadow: inset 2px 0 0 var(--signal);
-}
-.fs-list:focus-visible .fs-row.is-selected {
-  outline: 2px solid var(--signal);
-  outline-offset: -2px;
 }
 .fs-list:focus-visible:not([aria-activedescendant]) {
   outline: 2px solid var(--signal);
   outline-offset: -2px;
 }
+.fs-row,
+.fs-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(var(--edge) - var(--space-6)) minmax(0, 1fr) var(--note);
+  column-gap: var(--space-6);
+  padding: var(--row) var(--margin-end) var(--row) var(--margin);
+}
+.fs-row > *,
+.fs-head > * {
+  min-width: 0;
+}
+.fs-row {
+  grid-template-areas:
+    'type name meta'
+    'type path reason'
+    'type text reason';
+  grid-template-rows: auto auto 1fr;
+  row-gap: 2px;
+  cursor: default;
+}
+/* The hairline starts on the text edge, so the types hang free in the margin. */
+.fs-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--margin) + var(--edge));
+  right: var(--margin-end);
+  height: 1px;
+  background: var(--rule);
+}
+/* The ground says how close a match is: found files lie on paper, weaker ones on the canvas, related ones below it. */
+.fs-found,
+.fs-group.is-recent {
+  background: var(--paper);
+  border-block: 1px solid var(--rule);
+}
+.fs-row:first-child::before,
+.is-recent > .fs-head + .fs-row::before {
+  opacity: 0; /* the plane's own edge is there */
+}
+.fs-row.is-over {
+  background: var(--sunken);
+}
+.fs-row.is-over .fs-path,
+.fs-row.is-over .fs-reason {
+  color: var(--ink-2); /* ash is too quiet on this ground */
+}
+.fs-list.is-contents {
+  background: var(--paper);
+}
+.is-contents .fs-group:last-child {
+  border-bottom: 0;
+}
+.fs-row.is-selected {
+  background: var(--signal-wash);
+  box-shadow: inset 3px 0 0 var(--signal);
+}
+/* A tall row is a large area: the same coral, half as much of it. */
+.fs-list:not(.is-contents) .fs-row.is-selected,
+.results .fs-row.is-selected {
+  background: color-mix(in srgb, var(--signal-wash) 50%, var(--paper));
+}
+.fs-row.is-selected::before,
+.fs-row.is-selected + .fs-row::before {
+  opacity: 0; /* the plane has its own edges */
+}
+.fs-list:focus-visible .fs-row.is-selected,
+.results:focus-visible .fs-row.is-selected {
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
 .fs-type {
-  flex: 0 0 40px;
+  grid-area: type;
 }
 .fs-type .filetype {
-  line-height: 21px; /* the name's line */
-}
-.fs-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.fs-title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
+  font: var(--t-mark);
+  line-height: 24px; /* the name's line */
 }
 .fs-name {
-  flex: 1;
-  min-width: 0;
-  font: var(--t-body-strong);
+  grid-area: name;
+  font: 500 16px/24px var(--font-sans); /* t-reading, emphasised */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.fs-meta {
-  flex: none;
-  font-size: 11px;
-  color: var(--ash);
-  white-space: nowrap;
-}
-.fs-sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-3);
 }
 .fs-path {
-  max-width: 100%;
-  font-size: 11px;
+  grid-area: path;
+  font: var(--t-mark);
   color: var(--ash);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  direction: rtl; /* out of room, the start goes: the nearest folder stays */
+  text-align: left;
 }
+.fs-meta {
+  grid-area: meta;
+  font: var(--t-mark);
+  line-height: 24px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.fs-meta > span + span::before {
+  content: '· ';
+}
+/* Why it is here: a note in the margin, as in a journal. */
 .fs-reason {
+  grid-area: reason;
+  display: flex;
+  flex-direction: column;
   font: var(--t-small);
   color: var(--ash);
 }
-.fs-row.is-weak .fs-name,
-.fs-row.is-weak .fs-snippet {
-  color: var(--ash);
-}
-/* On the selected wash the quiet greys drop to ink-2 for contrast. */
-.fs-row.is-selected .fs-meta,
-.fs-row.is-selected .fs-path,
-.fs-row.is-selected .fs-reason,
-.fs-row.is-selected.is-weak .fs-name,
-.fs-row.is-selected.is-weak .fs-snippet {
-  color: var(--ink-2);
-}
+/* The file's own words (6.4): serif italic with an ink rule. */
 .fs-snippet {
-  font: var(--t-small);
-  color: var(--ink-2);
+  grid-area: text;
+  max-width: 64ch;
+  margin-top: var(--space-2);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--ink);
+  font: var(--t-quote);
+  font-synthesis: none;
+  color: var(--ink);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.fs-snippet mark {
+.fs-snippet.is-plain,
+.fs-group.is-related .fs-snippet,
+.fs-detail-snippet.is-related {
+  font: var(--t-small); /* code, data and meaning matches are not quoted prose */
+}
+.fs-snippet mark,
+.fs-name mark {
   background: var(--marker);
   color: var(--ink);
 }
-.fs-detail-snippet {
-  margin-top: var(--space-2);
-  display: block;
-}
-.fs-why {
-  padding: var(--space-3) var(--space-5) var(--space-3);
+
+/* Group headings: a mark in the margin, the name in serif, what sets the group apart beside it. */
+.fs-head {
+  align-items: baseline;
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-3);
   font: var(--t-small);
   color: var(--ash);
 }
+.fs-mark {
+  font: var(--t-heading);
+  font-family: var(--font-mono);
+  color: var(--mineral);
+}
+.fs-head-name {
+  font: var(--t-heading);
+  font-synthesis: none;
+  color: var(--ink);
+}
+.fs-head-note {
+  grid-column: 3;
+}
 
+/* Weaker: the same grid said quietly. Lighter, smaller, its words no longer set as a quotation. */
+.fs-group.is-weak .fs-row {
+  padding-block: calc(var(--row) - 4px);
+}
+.fs-group.is-weak .fs-name,
+.results .is-weak .fs-name {
+  font: var(--t-body);
+  line-height: 24px;
+  color: var(--ink-2);
+}
+.fs-group.is-weak .fs-snippet,
+.results .is-weak .fs-snippet {
+  margin-top: var(--space-1);
+  padding-left: 0;
+  border-left: 0;
+  font: var(--t-small);
+  color: var(--ink-2);
+  -webkit-line-clamp: 1;
+}
+
+/* Related: another plane. These files were found a different way, so they lie on a different ground. */
+.fs-group.is-related {
+  margin-top: var(--space-8);
+  padding-bottom: var(--space-4);
+  background: var(--surface);
+  border-block: 1px solid var(--rule);
+}
+.fs-group.is-related .fs-head {
+  padding-top: var(--space-5);
+}
+.fs-group.is-related .fs-head-name {
+  font-style: italic;
+}
+.fs-group.is-related .fs-name {
+  font: var(--t-body-strong);
+  line-height: 24px;
+}
+.fs-group.is-related:first-child {
+  margin-top: 0;
+}
+.fs-group.is-related .fs-snippet,
+.fs-detail-snippet.is-related {
+  border-left: 1px dashed var(--rule-strong);
+  color: var(--ink-2);
+}
+
+/* ---------- Contents: recent files set as a table of contents ---------- */
+.is-contents .fs-group.is-recent .fs-row,
+.is-contents .fs-group.is-recent .fs-head {
+  grid-template-columns: calc(var(--edge) - var(--space-6)) minmax(0, 1.3fr) minmax(0, 1fr) 96px 72px;
+  align-items: baseline;
+}
+.is-contents .fs-group.is-recent .fs-head {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+.is-contents .fs-group.is-recent .fs-head::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: var(--margin);
+  right: var(--margin-end);
+  height: 1px;
+  background: var(--rule-strong);
+}
+.is-contents .fs-group.is-recent .fs-head > :last-child {
+  text-align: right;
+}
+.is-contents .fs-group.is-recent .fs-head-name {
+  font: var(--t-small);
+  color: var(--ash);
+}
+.is-contents .fs-group.is-recent .fs-row {
+  grid-template-areas: 'type name path date size';
+  grid-template-rows: auto;
+  padding-block: 9px;
+}
+.is-contents .fs-group.is-recent .fs-name {
+  padding-bottom: 2px;
+}
+.is-contents .fs-group.is-recent .fs-meta {
+  display: contents;
+}
+.is-contents .fs-meta > span:first-child {
+  grid-area: date;
+}
+.is-contents .fs-meta > span:last-child {
+  grid-area: size;
+  text-align: right;
+}
+.is-contents .fs-group.is-recent .fs-meta > span + span::before {
+  content: none;
+}
+.is-contents .fs-reason,
+.is-contents .fs-group.is-recent .fs-snippet {
+  display: none;
+}
+
+/* ---------- Row actions: over the date and size, which step back. Fade for the pointer; instant for the keys ---------- */
+.fs-acts {
+  position: absolute;
+  top: calc(50% - 14px);
+  right: calc(var(--margin-end) - 6px);
+  display: flex;
+}
+.fs-row.is-over:not(.is-selected) .fs-acts {
+  animation: fade-in var(--dur-1) var(--ease-out);
+}
+.fs-list .fs-row:not(.fs-group.is-recent .fs-row) .fs-acts {
+  top: 14px;
+}
+.fs-acts button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  border-radius: var(--r-1);
+  color: var(--ink-2);
+  transition: color var(--dur-1) var(--ease-out);
+}
+.fs-acts svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.fs-acts button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--sunken);
+}
+.is-selected .fs-acts button:hover:not(:disabled) {
+  background: var(--bg);
+}
+.fs-acts button:active:not(:disabled) svg {
+  transform: scale(0.88);
+}
+.fs-acts button:disabled {
+  opacity: 0.45;
+}
+.fs-row.is-over .fs-meta,
+.is-contents .fs-row.is-over .fs-meta > span {
+  opacity: 0;
+}
+
+/* On the selected wash the quiet greys drop to ink-2 for contrast. */
+.fs-row.is-selected .fs-type .filetype,
+.fs-row.is-selected .fs-path,
+.fs-row.is-selected .fs-reason {
+  color: var(--ink-2);
+}
+.fs-row.is-selected .fs-name,
+.fs-row.is-selected .fs-snippet {
+  color: var(--ink);
+}
+
+/* ---------- The keys, while the list has focus ---------- */
+.fs-keys {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  display: flex;
+  gap: var(--space-5);
+  height: 40px;
+  margin-top: -40px;
+  align-items: center;
+  padding: 0 var(--margin) 0 calc(var(--margin) + var(--edge));
+  border-top: 1px solid var(--rule);
+  background: var(--bg);
+  font: var(--t-small);
+  color: var(--ash);
+  white-space: nowrap;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(var(--shift));
+  pointer-events: none;
+  transition:
+    opacity var(--dur-exit) var(--ease-out),
+    transform var(--dur-exit) var(--ease-out);
+}
+.fs-list:focus-visible + .fs-keys {
+  opacity: 1;
+  transform: none;
+  transition-duration: var(--dur-2);
+}
+.fs-keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------- Waiting: rows in outline, only when nothing is listed and the wait is noticeable ---------- */
+.fs-skeleton {
+  animation: fade-in var(--dur-3) var(--ease-out) var(--delay-wait) backwards;
+}
+.fs-skeleton > div {
+  display: grid;
+  gap: 10px;
+  padding: 22px var(--margin) 22px calc(var(--margin) + var(--edge));
+  position: relative;
+  border-top: 1px solid transparent;
+}
+.fs-skeleton i {
+  height: 10px;
+  max-width: 480px;
+  background: var(--sunken);
+}
+.fs-skeleton i:first-child {
+  position: absolute;
+  top: 22px;
+  left: var(--margin);
+  width: 32px;
+}
+
+@container list (max-width: 900px) {
+  .is-contents .fs-group.is-recent .fs-row,
+  .is-contents .fs-group.is-recent .fs-head {
+    grid-template-columns: calc(var(--edge) - var(--space-6)) minmax(0, 1.2fr) minmax(0, 1fr) 64px 64px;
+  }
+}
+@container list (max-width: 760px) {
+  .fs-filters {
+    gap: var(--space-4);
+  }
+  .fs-select select {
+    min-width: 0;
+    width: 84px;
+  }
+}
+/* ---------- Narrow: the margin notes fold under the name ---------- */
+@container list (max-width: 700px) {
+  .fs-row {
+    grid-template-columns: calc(var(--edge) - var(--space-6)) minmax(0, 1fr) max-content;
+    grid-template-areas:
+      'type name meta'
+      'type path path'
+      'type reason reason'
+      'type text text';
+  }
+  .fs-head {
+    grid-template-columns: calc(var(--edge) - var(--space-6)) max-content minmax(0, 1fr);
+  }
+  .fs-reason {
+    flex-flow: row wrap;
+    gap: 0 var(--space-3);
+  }
+}
+
+@media (max-height: 840px) {
+  .fs-row {
+    padding-block: var(--row);
+  }
+  .fs-snippet {
+    margin-top: var(--space-1);
+    -webkit-line-clamp: 1;
+  }
+  .fs-head {
+    padding-top: var(--space-4);
+    padding-bottom: var(--space-2);
+  }
+  .fs-group.is-related {
+    margin-top: var(--space-4);
+  }
+  .fs-group.is-related .fs-head {
+    padding-top: var(--space-4);
+  }
+}
+
+/* ---------- The detail panel ---------- */
+.fs-why-list {
+  font: var(--t-small);
+  color: var(--ink-2);
+}
+.fs-detail-snippet {
+  display: block;
+  margin-top: var(--space-3);
+}
+.fs-why,
 .fs-back {
-  padding: 0 var(--space-5) var(--space-2);
+  flex: none;
+  padding: 0 var(--space-5) var(--space-4);
+  font: var(--t-small);
+  color: var(--ash);
 }
 .fs-back .btn,
 .fs-similar .btn {
   max-width: 100%;
   margin-left: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
   overflow-wrap: anywhere;
   white-space: normal;
   height: auto;
-  min-height: 24px;
+  min-height: 28px;
   text-align: left;
 }
-.fs-detail h2:focus {
-  outline: none;
+/* Copying says so on the button, in the same space. */
+.swap {
+  display: grid;
 }
-.fs-detail h2:focus-visible {
-  outline: 2px solid var(--signal);
-  outline-offset: 2px;
+.swap > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
 }
-.fs-similar-note,
-.fs-similar p,
-.fs-similar dt {
-  margin-top: var(--space-2);
+.swap > :last-child,
+.swap.is-on > :first-child {
+  opacity: 0;
+  transform: translateY(var(--shift));
+}
+.swap.is-on > :first-child {
+  transform: translateY(calc(-1 * var(--shift)));
+}
+.swap.is-on > :last-child {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Similar files: two passages to compare. Alike, not evidence: no ink rule, no marker ---------- */
+.preview-section > .progress {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  animation: fade-in var(--dur-2) var(--ease-out) var(--delay-wait) backwards;
+}
+.fs-similar-note {
+  margin-top: var(--space-3);
   font: var(--t-small);
   color: var(--ash);
 }
 .fs-similar-note:empty {
   margin-top: 0; /* kept rendered: a hidden live region announces nothing */
 }
+.fs-similar {
+  margin-top: var(--space-4);
+}
+.fs-similar li {
+  position: relative;
+  padding: var(--space-4) 0 var(--space-5) var(--space-6);
+  border-top: 1px solid var(--rule);
+}
+.fs-similar-mark {
+  position: absolute;
+  top: 18px;
+  left: 0;
+  font: var(--t-mark);
+  line-height: 26px;
+  color: var(--mineral);
+}
 .fs-similar h4 {
   margin: 0;
 }
 .fs-similar .btn {
-  font: var(--t-body-strong);
+  font: var(--t-heading);
+  font-synthesis: none;
   color: var(--ink);
-  padding-inline: var(--space-2);
 }
-.fs-similar dt {
-  font-weight: 500;
+.fs-similar .is-loose .btn {
+  font: var(--t-body);
+  color: var(--ink-2);
+}
+.fs-similar p {
+  margin-top: var(--space-1);
+  font: var(--t-small);
+  color: var(--ash);
+}
+.fs-similar-word {
+  color: var(--ink);
+}
+.fs-similar .is-loose .fs-similar-word {
+  color: var(--ink-2);
 }
 .fs-similar .mono {
+  font: var(--t-mark);
   overflow-wrap: anywhere;
 }
-.fs-similar li {
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--rule);
+.fs-pair {
+  display: grid;
+  margin: var(--space-4) 0 0;
 }
-.fs-similar dd {
-  margin: 0;
+.fs-pair dt {
   font: var(--t-small);
+  color: var(--ash);
+}
+.fs-pair dd {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+  border-left: 1px dashed var(--rule-strong);
+  font: var(--t-small);
+  color: var(--ink);
+}
+.fs-pair dd + dt {
+  margin-top: var(--space-4);
+}
+.fs-similar .is-loose dd {
   color: var(--ink-2);
+}
+.fs-pair .is-repeat {
+  padding-left: 0;
+  border-left: 0;
+  font: var(--t-small);
+  color: var(--ash);
+}
+/* Room for both: side by side, as facing pages. */
+@container pane (min-width: 480px) {
+  .fs-pair {
+    grid-template: auto 1fr / 1fr 1fr;
+    grid-auto-flow: column;
+    column-gap: var(--space-5);
+  }
+  .fs-pair dd + dt {
+    margin-top: 0;
+  }
 }
 
 /* ---------- Windows High Contrast ---------- */
 @media (forced-colors: active) {
-  .fs-select select,
   .fs-token,
   .ws-modebar .segmented {
     outline: 1px solid ButtonText;
+  }
+  .fs-row::before,
+  .fs-head::after,
+  .sf-box::before,
+  .sf-box::after {
+    background: CanvasText !important;
+  }
+  .fs-snippet mark,
+  .fs-name mark,
+  .passage-text mark {
+    background: Mark;
+    color: MarkText;
+  }
+  .fs-keys .kbd {
+    outline: 1px solid CanvasText;
+  }
+  .fs-skeleton i {
+    border: 1px solid GrayText;
   }
   .fs-row.is-selected {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+  .fs-acts button:disabled {
+    color: GrayText;
+    opacity: 1;
+  }
   /* Ordered last so a focused control always wins over the resting outline. */
   .fs-select select:focus-visible,
   .fs-token button:focus-visible,
   .ws-modebar .segmented-item:focus-visible,
-  .fs-list:focus-visible .fs-row.is-selected {
+  .fs-list:focus-visible .fs-row.is-selected,
+  .results:focus-visible .fs-row.is-selected {
     outline: 3px solid Highlight;
     outline-offset: 1px;
   }
   .fs-token button:focus-visible,
-  .fs-list:focus-visible .fs-row.is-selected {
+  .fs-list:focus-visible .fs-row.is-selected,
+  .results:focus-visible .fs-row.is-selected {
     outline-offset: -3px;
   }
 }

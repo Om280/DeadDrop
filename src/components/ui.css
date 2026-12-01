@@ -173,7 +173,7 @@
   inset: 0;
   transform-origin: left;
   background: var(--ink);
-  transition: transform 320ms linear;
+  transition: transform var(--dur-3) linear;
 }
 .progress-amber .progress-value {
   background: var(--warning);
@@ -184,17 +184,12 @@
 .progress-red .progress-value {
   background: var(--error);
 }
+.progress-indeterminate {
+  height: 1px;
+}
 .progress-indeterminate .progress-value {
   width: 30%;
-  animation: progress-sweep 1.4s var(--ease-in-out) infinite;
-}
-@keyframes progress-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(340%);
-  }
+  animation: activity 1.4s var(--ease-in-out) infinite;
 }
 
 /* ---------- Section label ---------- */

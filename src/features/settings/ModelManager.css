@@ -4,23 +4,23 @@
   gap: var(--space-4);
 }
 .mm-hw {
-  font-size: 11px;
-  color: var(--color-text-3);
+  font: var(--t-mark);
+  color: var(--ash);
 }
 .mm-list {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--color-line-1);
+  border-top: 1px solid var(--rule);
 }
 .mm-model {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--color-line-1);
+  border-bottom: 1px solid var(--rule);
 }
 .mm-model.is-active {
-  box-shadow: inset 2px 0 0 var(--color-signal);
+  box-shadow: inset 2px 0 0 var(--signal);
   padding-left: var(--space-4);
 }
 .mm-head {
@@ -30,45 +30,46 @@
   gap: 4px var(--space-3);
 }
 .mm-head h3 {
-  font: var(--text-strong);
+  font: var(--t-heading);
+  font-synthesis: none;
   margin: 0;
 }
 .mm-spec {
-  font-size: 11px;
-  color: var(--color-text-3);
+  font: var(--t-mark);
+  color: var(--ash);
 }
 .mm-fit {
   margin-left: auto;
-  font-size: 11px;
-  color: var(--color-text-4);
+  font: var(--t-mark);
+  color: var(--ash);
 }
 .fit-recommended .mm-fit {
-  color: var(--color-signal);
+  color: var(--ink);
 }
 .fit-tight .mm-fit {
-  color: var(--color-amber);
+  color: var(--warning);
 }
 .fit-insufficient .mm-fit {
-  color: var(--color-red);
+  color: var(--error);
 }
 .mm-desc {
-  font: var(--text-small);
-  color: var(--color-text-2);
+  font: var(--t-small);
+  color: var(--ink-2);
 }
 .mm-reasons {
-  font: var(--text-small);
-  color: var(--color-text-3);
+  font: var(--t-small);
+  color: var(--ash);
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 .mm-reasons li::before {
   content: '— ';
-  color: var(--color-text-4);
+  color: var(--ash);
 }
 .mm-error {
-  font: var(--text-small);
-  color: var(--color-red);
+  font: var(--t-small);
+  color: var(--error);
 }
 .mm-actions {
   display: flex;
@@ -78,7 +79,7 @@
   margin-top: var(--space-1);
 }
 .mm-state {
-  font-size: 11px;
-  color: var(--color-text-3);
+  font: var(--t-mark);
+  color: var(--ash);
   margin-right: auto;
 }

@@ -1,7 +1,14 @@
-.lib-head p {
-  margin-top: var(--space-3);
-  color: var(--ink-2);
-}
+/* The plane the files would lie on, edge to edge. */
 .lib-body {
-  margin-top: var(--space-12);
+  margin: var(--space-4) calc(-1 * var(--margin)) 0;
+  padding: var(--space-8) var(--margin) var(--space-10) calc(var(--margin) + var(--edge));
+  background: var(--paper);
+  border-block: 1px solid var(--rule);
+}
+.lib .page-inner {
+  max-width: none;
+}
+.lib .masthead,
+.lib .page-folio {
+  max-width: var(--content-max);
 }

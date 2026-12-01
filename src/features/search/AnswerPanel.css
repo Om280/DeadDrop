@@ -1,182 +1,152 @@
+/* The answer stands on the same edge as everything else: coverage mark and claim labels hang in the margin. */
 .ans {
-  margin: var(--space-1) var(--space-3) var(--space-6) calc(var(--space-3) + 36px);
-  padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--color-line-1);
-  animation: ans-in var(--dur-3) var(--ease-out);
-}
-@keyframes ans-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
+  flex: none;
+  padding: var(--space-5) var(--margin-end) var(--space-8) calc(var(--margin) + var(--edge));
+  animation: rise-in var(--dur-3) var(--ease-out);
 }
 .ans-head {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-3);
+  gap: 2px var(--space-4);
   margin-bottom: var(--space-4);
 }
-.ans-meta {
-  font-size: 11px;
-  color: var(--color-text-4);
+.ans-head h2 {
+  font: var(--t-heading);
+  font-synthesis: none;
 }
-.ans.is-sufficient .ans-meta {
-  color: var(--color-text-3);
+.ans-coverage {
+  position: absolute;
+  top: 6px;
+  left: calc(-1 * var(--edge));
+  font: var(--t-mark);
+  color: var(--mineral);
+}
+.ans-meta {
+  font: var(--t-small);
+  color: var(--ash);
 }
 .ans.is-partial .ans-meta,
 .ans.is-insufficient .ans-meta {
-  color: var(--color-amber);
+  color: var(--warning);
 }
-.ans-wait {
-  max-width: 240px;
+.ans-body {
+  min-width: 0;
 }
-
-.ans-block + .ans-block {
-  margin-top: var(--space-5);
+.ans-block {
+  margin-top: var(--space-8);
 }
 .ans-sub {
-  font: var(--text-small);
-  font-weight: 520;
-  color: var(--color-text-2);
-  margin: 0 0 var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-4);
+  margin-bottom: var(--space-3);
+  font: var(--t-heading);
+  font-synthesis: none;
 }
-.ans-sub .mono {
-  margin-left: var(--space-2);
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--color-text-4);
+.ans-sub span {
+  font: var(--t-small);
+  color: var(--ash);
 }
 
-/* Quotes: a hairline rule, verbatim text, citations set like footnote marks. */
+/* Quoted: the files' own words (6.4). */
 .ans-quotes {
-  border-left: 1px solid var(--color-line-2);
-  padding-left: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--ink);
 }
 .ans-synth {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 .ans-line {
-  font: 400 15px/24px var(--font-sans);
-  letter-spacing: -0.004em;
-  color: var(--color-text-1);
-  max-width: 68ch;
+  max-width: var(--measure);
+  font: var(--t-reading);
 }
 .ans-quotes .ans-line {
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--color-text-2);
+  max-width: 64ch;
+}
+.ans-quotes .ans-text {
+  font: var(--t-quote);
+  font-synthesis: none;
 }
 .ans-line.is-inferred .ans-text {
-  color: var(--color-text-2);
+  color: var(--ink-2);
 }
 .ans-line.is-unsupported .ans-text {
-  color: var(--color-text-4);
+  color: var(--ash);
   text-decoration: line-through;
-  text-decoration-color: var(--color-line-3);
 }
 .ans-flag {
   margin-left: var(--space-2);
-  font-size: 11px; /* scale minimum */
-  color: var(--color-amber);
+  font: var(--t-small);
+  color: var(--warning);
 }
-
-.cite {
-  display: inline-grid;
-  place-items: center;
-  min-width: 16px;
-  height: 16px;
+.ans .citation {
+  vertical-align: 5px;
+  line-height: 12px;
   margin-left: 3px;
-  padding: 0 3px;
-  border-radius: var(--radius-1);
-  font-size: 11px; /* scale minimum */
-  line-height: 16px;
-  color: var(--color-signal);
-  box-shadow: inset 0 0 0 1px var(--color-signal-line);
-  vertical-align: 2px;
-  transition:
-    background-color var(--dur-1) var(--ease-out),
-    color var(--dur-1) var(--ease-out);
 }
-.cite:hover {
-  background: var(--color-signal);
-  color: var(--color-signal-ink);
-}
-
 .ans-note {
   margin-top: var(--space-4);
-  font: var(--text-small);
-  color: var(--color-text-3);
+  max-width: var(--measure);
+  font: var(--t-small);
+  color: var(--ash);
 }
 
-.ans-row {
+.ans-margin {
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  gap: var(--space-3);
-  margin-top: var(--space-5);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-6) var(--space-8);
+  margin-top: var(--space-8);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
 }
-.ans-row .ans-sub {
-  margin: 2px 0 0;
-  color: var(--color-text-3);
-  font-weight: 400;
+.ans-margin h3 {
+  margin-bottom: var(--space-2);
+  font: var(--t-small);
+  color: var(--ash);
+}
+.ans-margin:empty {
+  display: none;
 }
 .ans-concepts {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px var(--space-4);
-}
-.concept {
-  display: inline-flex;
-  align-items: center;
   gap: 6px;
-  font: var(--text-small);
-  color: var(--color-text-1);
-  background-image: linear-gradient(var(--color-signal-line), var(--color-signal-line));
-  background-size: 0 1px;
-  background-position: 0 100%;
-  background-repeat: no-repeat;
-  transition: background-size var(--dur-2) var(--ease-out);
 }
-.concept:hover {
-  background-size: 100% 1px;
+.ans-margin .sources {
+  margin-left: calc(-1 * var(--space-2) - 2px);
 }
-.concept i {
-  width: 5px;
-  height: 5px;
-  background: var(--color-signal);
+.ans-margin .source-name {
+  font: var(--t-small);
+  font-weight: 500;
 }
-.ans-sources {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.ans-margin .source:hover .source-name {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
 }
-.ans-sources button {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  max-width: 100%;
-  font: var(--text-small);
-  color: var(--color-text-2);
-}
-.ans-sources button:hover {
-  color: var(--color-text-1);
-}
-.ans-n {
-  width: 14px;
-  font-size: 11px;
-  color: var(--color-signal);
-}
-.ans-src {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ans-where {
-  font-size: 11px;
-  color: var(--color-text-4);
-  white-space: nowrap;
+
+@container list (min-width: 1000px) {
+  .ans {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--note);
+    column-gap: var(--space-10);
+    align-content: start;
+  }
+  .ans-head {
+    grid-column: 1 / -1;
+  }
+  .ans-margin {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
 }

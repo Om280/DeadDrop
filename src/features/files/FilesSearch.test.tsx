@@ -87,7 +87,7 @@ describe('Files mode', () => {
     expect(await screen.findByText('invoice.pdf')).toBeTruthy()
     expect(lastCall().query).toBe('inv')
     expect(screen.getByText('Name starts with your words')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('1 file')
+    expect(screen.getByRole('status').textContent).toBe('One file')
   })
 
   it('ignores a stale response that arrives late', async () => {
@@ -200,7 +200,7 @@ describe('Files mode', () => {
     expect(screen.getAllByText('fast.pdf')).toHaveLength(1)
     expect(screen.queryByText('Similar in meaning')).toBeNull() // the group heading says it
     expect(screen.getAllByRole('status')).toHaveLength(1)
-    expect(screen.getByRole('status').textContent).toBe('1 file · 1 related by meaning')
+    expect(screen.getByRole('status').textContent).toBe('One file · One related by meaning')
   })
 
   it('lists files found only by meaning instead of saying nothing matches', async () => {
@@ -215,7 +215,7 @@ describe('Files mode', () => {
     await waitFor(() => expect(resolveMeaning).toBeTypeOf('function'), { timeout: 2000 })
     await act(async () => resolveMeaning([file('pn-junction.md', { reasons: ['semantic'] })]))
     expect(within(screen.getByRole('group', { name: 'Related by meaning' })).getByText('pn-junction.md')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('No exact matches · 1 related by meaning')
+    expect(screen.getByRole('status').textContent).toBe('No exact matches · One related by meaning')
   })
 
   it('says nothing matches once the meaning search finds nothing too', async () => {
@@ -332,6 +332,164 @@ describe('Files mode', () => {
   })
 })
 
+describe('rows', () => {
+  it('offers pointer actions on the row in hand, outside the tab order and the accessible tree', async () => {
+    b.searchFiles.mockImplementation(async () => ok([file('one.pdf'), file('two.pdf')]))
+    render(<Controlled />)
+    typeInto('o')
+    const row = await screen.findByRole('option', { name: /two\.pdf/ })
+    expect(row.querySelector('button')).toBeNull()
+    fireEvent.pointerEnter(row)
+    const acts = [...row.querySelectorAll('button')]
+    expect(acts.map((a) => a.title)).toEqual(['Open (Enter)', 'Show in Explorer (Ctrl Enter)', 'Copy path (Ctrl C)'])
+    expect(acts.every((a) => a.tabIndex === -1 && a.closest('[aria-hidden="true"]'))).toBe(true)
+    expect(row.textContent).not.toContain('Open')
+    expect(fireEvent.mouseDown(acts[0])).toBe(false) // focus stays where it was
+    fireEvent.click(acts[0])
+    await waitFor(() => expect(b.openFile).toHaveBeenCalledWith('C:\\docs\\two.pdf'))
+    expect(row.getAttribute('aria-selected')).toBe('false')
+    fireEvent.pointerLeave(row)
+    expect(row.querySelector('button')).toBeNull()
+  })
+
+  it('applies the open policy to the row action', async () => {
+    b.openCheck = { ok: false, reason: 'Files of this type are not opened from here' }
+    b.searchFiles.mockImplementation(async () => ok([file('run.exe')]))
+    render(<Controlled />)
+    typeInto('run')
+    const row = await screen.findByRole('option', { name: /run\.exe/ })
+    fireEvent.pointerEnter(row)
+    const open = row.querySelector('button')!
+    expect(open.disabled).toBe(true)
+    expect(open.title).toBe('Files of this type are not opened from here')
+  })
+
+  it('marks the searched words in a name and shows every date', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('budget.pdf'), file('budget-2.pdf')], [], p.query))
+    render(<Controlled />)
+    const second = await screen.findByRole('option', { name: /budget-2/ })
+    expect(second.querySelector('.fs-meta span')!.textContent).toBeTruthy()
+    typeInto('budg')
+    await waitFor(() => expect(screen.getAllByText('Budg', { exact: false, selector: 'mark' })).toHaveLength(2))
+  })
+
+  it('words a single file as One file, and larger counts in digits', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('a.pdf')], [], p.query))
+    render(<Controlled />)
+    typeInto('a')
+    await waitFor(() => expect(screen.getAllByText('One file').length).toBeGreaterThan(0))
+    cleanup()
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('a.pdf'), file('b.pdf')], [], p.query))
+    render(<Controlled />)
+    typeInto('a')
+    await waitFor(() => expect(screen.getAllByText('2 files').length).toBeGreaterThan(0))
+  })
+
+  it('moves in only rows that were not listed, and at most 8', async () => {
+    const animate = vi.fn(() => ({}) as Animation)
+    const moved = () => animate.mock.instances.map((e) => (e as unknown as Element).id).filter((id) => id.startsWith('file-'))
+    Element.prototype.animate = animate as unknown as typeof Element.prototype.animate
+    try {
+      b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok(p.query ? [file('f0'), file('new')] : Array.from({ length: 12 }, (_, i) => file(`f${i}`))))
+      render(<Controlled />)
+      await screen.findByText('f0')
+      expect(moved()).toHaveLength(8)
+      animate.mockClear()
+      typeInto('new')
+      await screen.findByText('new')
+      expect(moved()).toEqual(['file-new'])
+    } finally {
+      delete (Element.prototype as Partial<Element>).animate
+    }
+  })
+
+  it('says what happened in one headline and keeps the status region in place', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok(p.query === 'zzz' ? [] : [file('a.pdf')]))
+    render(<Controlled />)
+    const status = screen.getByRole('status')
+    expect(await screen.findByRole('heading', { level: 1, name: 'What are you looking for?' })).toBeTruthy()
+    typeInto('a')
+    expect(await screen.findByRole('heading', { level: 1, name: 'One file' })).toBeTruthy()
+    typeInto('zzz')
+    expect(await screen.findByRole('heading', { level: 1, name: 'No files match “zzz”' })).toBeTruthy()
+    expect(screen.getByRole('status')).toBe(status)
+  })
+})
+
+describe('closing the panel', () => {
+  // Every animation is recorded; none finishes until the test says so.
+  const withMotion = async (fn: (finish: () => void) => Promise<void>) => {
+    const running: { onfinish?: () => void }[] = []
+    Element.prototype.animate = vi.fn(() => {
+      const a = {}
+      running.push(a)
+      return a as Animation
+    }) as unknown as typeof Element.prototype.animate
+    Element.prototype.getAnimations = () => []
+    globalThis.matchMedia = (() => ({ matches: false })) as unknown as typeof matchMedia
+    try {
+      await fn(() => running.splice(0).forEach((a) => a.onfinish?.()))
+    } finally {
+      delete (Element.prototype as Partial<Element>).animate
+      delete (Element.prototype as Partial<Element>).getAnimations
+    }
+  }
+  const panes = () => document.querySelectorAll('.preview')
+
+  it('is closed at once: the fading copy is inert, unnamed, without ids, and gone when it has faded', () =>
+    withMotion(async (finish) => {
+      b.searchFiles.mockImplementation(async () => ok([file('one.pdf'), file('two.pdf')]))
+      render(<Controlled />)
+      fireEvent.click(await screen.findByRole('option', { name: /one\.pdf/ }))
+      screen.getByRole('button', { name: 'Find similar files' }).focus()
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Close details (Esc)' })))
+      expect(screen.queryByRole('complementary')).toBeNull()
+      expect(document.activeElement).toBe(screen.getByLabelText('Search your files'))
+      expect(panes()).toHaveLength(1)
+      expect(panes()[0].hasAttribute('aria-hidden')).toBe(true)
+      expect((panes()[0] as HTMLElement).inert).toBe(true)
+      expect(panes()[0].querySelector('[id]')).toBeNull()
+      finish()
+      expect(panes()).toHaveLength(0)
+    }))
+
+  it('opening another file while it fades leaves only the new panel; moving between files never leaves a copy', () =>
+    withMotion(async () => {
+      b.searchFiles.mockImplementation(async () => ok([file('one.pdf'), file('two.pdf')]))
+      render(<Controlled />)
+      fireEvent.click(await screen.findByRole('option', { name: /one\.pdf/ }))
+      const list = screen.getByRole('listbox')
+      list.focus()
+      await act(async () => fireEvent.keyDown(list, { key: 'ArrowDown' }))
+      expect(panes()).toHaveLength(1)
+      expect(document.activeElement).toBe(list)
+      await act(async () => fireEvent.keyDown(list, { key: 'Escape' }))
+      expect(panes()).toHaveLength(1)
+      await act(async () => fireEvent.click(screen.getByRole('option', { name: /two\.pdf/ })))
+      expect(panes()).toHaveLength(1)
+      expect(screen.getByRole('complementary', { name: 'Details of two.pdf' })).toBe(panes()[0])
+    }))
+})
+
+describe('copying a path', () => {
+  it('says so on the button for a moment, keeping its name; a failure does not', async () => {
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    b.searchFiles.mockImplementation(async () => ok([file('one.pdf')]))
+    render(<Controlled />)
+    fireEvent.click(await screen.findByRole('option', { name: /one\.pdf/ }))
+    const copy = screen.getByRole('button', { name: 'Copy path' })
+    const swap = copy.querySelector('.swap')!
+    writeText.mockRejectedValueOnce(new Error('denied'))
+    await act(async () => fireEvent.click(copy))
+    expect(swap.classList.contains('is-on')).toBe(false)
+    await act(async () => fireEvent.click(copy))
+    expect(swap.classList.contains('is-on')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Copy path' })).toBe(copy)
+    await waitFor(() => expect(swap.classList.contains('is-on')).toBe(false), { timeout: 2500 })
+  })
+})
+
 describe('helpers', () => {
   it('words filters and reasons for people', () => {
     expect(filterLabel({ kind: 'ext', value: 'py' }).text).toBe('.py')
@@ -368,6 +526,23 @@ describe('mode switch', () => {
   })
 })
 
+describe('Research focus and suggestions', () => {
+  it('opens no suggestions from arrival alone, and focus follows a submit into the docked field', async () => {
+    modeStore.set('research')
+    render(<SearchWorkspace info={null} />)
+    const hero = (await screen.findByRole('combobox')) as HTMLInputElement
+    expect(document.activeElement).toBe(hero)
+    expect(hero.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.keyDown(hero, { key: 'ArrowDown' })
+    expect(hero.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.change(hero, { target: { value: 'thermal' } })
+    fireEvent.keyDown(hero, { key: 'Enter' })
+    await waitFor(() => expect(b.search).toHaveBeenCalledWith('thermal'))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('combobox')))
+    expect(screen.getByRole('combobox')).not.toBe(hero)
+  })
+})
+
 describe('similar files', () => {
   const open = async (o: Partial<FileResult> = {}) => {
     b.searchFiles.mockResolvedValue(ok([file('notes.pdf', o)], [], 'notes'))
@@ -391,6 +566,7 @@ describe('similar files', () => {
     expect(document.activeElement).toBe(find)
     expect(screen.getByText('This file, page 2')).toBeTruthy()
     expect(screen.getByText('Similar file, Intro')).toBeTruthy()
+    expect(screen.getByText('Loose match.')).toBeTruthy()
     expect(screen.getByText(/^1 file alike.*does not mean one supports the other/)).toBeTruthy()
     other.focus()
     fireEvent.click(other)

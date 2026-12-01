@@ -170,6 +170,9 @@ table {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
   }
+  .sf-box:focus-within {
+    outline: 2px solid Highlight;
+  }
   /* Highlighted search terms remove their background, which left MarkText on Canvas: invisible. */
   mark {
     forced-color-adjust: none;
@@ -177,17 +180,25 @@ table {
     color: MarkText;
   }
   .progress-value,
+  .index-dot,
   .index-state-dot {
     background: CanvasText !important;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0ms !important;
+  /* Last, so a focused selected control looks different from the same control at rest. */
+  .nav-item.is-active:focus-visible,
+  .segmented-item[aria-checked='true']:focus-visible,
+  [role='radio'][aria-checked='true']:focus-visible,
+  .is-selected:focus-visible,
+  .fs-list:focus-visible .fs-row.is-selected,
+  .results:focus-visible .fs-row.is-selected {
+    outline: 4px double CanvasText !important;
+    outline-offset: -4px !important;
+  }
+  .ws-resize:focus-visible::after {
+    background: Highlight !important;
+  }
+  .sf-option.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

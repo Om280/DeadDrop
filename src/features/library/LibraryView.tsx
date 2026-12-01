@@ -22,8 +22,11 @@ export function LibraryView({ filter }: { filter: LibraryFilter }) {
   const folders = useFolders()
   const c = LIBRARY_COPY[filter]
   return (
-    <Page title="Library" className="lib">
-      <div className="lib-head">
+    <Page
+      title="Library"
+      className="lib"
+      note={c.what}
+      folio={
         <SegmentedControl
           label="File type"
           value={filter}
@@ -32,8 +35,8 @@ export function LibraryView({ filter }: { filter: LibraryFilter }) {
             location.hash = toHash({ name: 'library', filter: f })
           }}
         />
-        <p>{c.what}</p>
-      </div>
+      }
+    >
       <div className="lib-body">
         {folders.length === 0 ? (
           <EmptyState

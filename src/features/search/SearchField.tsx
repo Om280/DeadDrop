@@ -1,5 +1,5 @@
 import { useNow } from '../../lib/useNow'
-import { CornerDownLeft, History, Search, Sparkles, X } from 'lucide-react'
+import { CornerDownLeft, History, Search, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Kbd } from '../../components/ui'
 import { formatRelative } from '../../lib/format'
@@ -31,6 +31,7 @@ export function SearchField({
   const [dismissed, setDismissed] = useState(false)
   const [active, setActive] = useState(-1)
   const listId = useId()
+  const quiet = useRef(!!autoFocus) // arriving focus alone never opens the menu
 
   const suggestions = useMemo(() => buildSuggestions(value, history), [value, history])
   const open = focused && !dismissed && suggestions.length > 0
@@ -87,7 +88,7 @@ export function SearchField({
   return (
     <div className={`sf sf-${size} ${open ? 'is-open' : ''}`}>
       <div className="sf-box">
-        <Search className="sf-icon" size={size === 'hero' ? 18 : 16} strokeWidth={1.75} aria-hidden="true" />
+        <Search className="sf-icon" size={20} strokeWidth={1.5} aria-hidden="true" />
         <input
           ref={inputRef}
           className="sf-input"
@@ -99,7 +100,8 @@ export function SearchField({
           onKeyDown={onKeyDown}
           onFocus={() => {
             setFocused(true)
-            setDismissed(false)
+            setDismissed(quiet.current)
+            quiet.current = false
           }}
           onBlur={() => setFocused(false)}
           autoFocus={autoFocus}
@@ -138,8 +140,7 @@ export function SearchField({
                 onClick={() => choose(s)}
               >
                 {s.kind === 'history' && <History size={15} strokeWidth={1.75} aria-hidden="true" />}
-                {s.kind === 'prompt' && <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />}
-                {s.kind === 'submit' && <Search size={15} strokeWidth={1.75} aria-hidden="true" />}
+                {s.kind !== 'history' && <Search size={15} strokeWidth={1.75} aria-hidden="true" />}
                 <span className="sf-option-text">
                   {s.kind === 'submit' ? (
                     <>

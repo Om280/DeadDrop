@@ -4,12 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { answer, search } from '../../backend'
 import type { Answer, BackendInfo, SearchResponse, SearchResult, GroundedAnswer } from '../../backend/types'
-import { EmptyState } from '../../components/EmptyState'
 import { Button, IconButton, Progress, SectionLabel } from '../../components/ui'
 import { formatCount, formatRelative, splitPath } from '../../lib/format'
 import { addFolderFlow } from '../library/useAddFolder'
 import { removeFolder, useFolders } from '../library/folders'
-import { FilesSearch } from '../files/FilesSearch'
+import { FilesSearch, Skeleton } from '../files/FilesSearch'
 import { ModeSwitch } from '../files/ModeSwitch'
 import { useSearchMode } from '../files/mode'
 import { PreviewPanel } from '../preview/PreviewPanel'
@@ -95,13 +94,19 @@ function ResearchWorkspace({ info, input, setInput }: { info: BackendInfo | null
       setSelectedId(null)
     })
 
+  // Focus goes to the list before the pane goes, so it never falls to BODY.
+  const closePane = () => {
+    listRef.current?.focus()
+    setSelectedId(null)
+  }
+
   const results = response?.status === 'ok' ? response.results : []
   const selected = results.find((r) => r.documentId === selectedId) ?? null
 
   useEffect(() => {
     if (!selected) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) setSelectedId(null)
+      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) closePane()
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -110,25 +115,35 @@ function ResearchWorkspace({ info, input, setInput }: { info: BackendInfo | null
   if (submitted === null) {
     return <SearchHome input={input} setInput={setInput} run={run} />
   }
+  const { headline, note } = outcome(submitted, response, info)
 
   return (
     <div
       ref={layout.ref}
-      className={`ws-results ${selected ? 'has-preview' : ''} ${layout.docked ? '' : 'is-overlay'}`}
+      className={`ws-results ws-research ${selected ? 'has-preview' : ''} ${layout.docked ? '' : 'is-overlay'}`}
       style={{ '--preview-w': `${layout.width}px` } as React.CSSProperties}
     >
       <div className="ws-list-pane">
-        <div className="ws-docked">
-          <IconButton label="Back to search home" onClick={goHome}>
+        <header className="ws-band">
+          {!response && <Progress label="Searching" />}
+          <IconButton className="ws-back" label="Back to search home" onClick={goHome}>
             <ArrowLeft />
           </IconButton>
-          <SearchField size="docked" value={input} onChange={setInput} onSubmit={run} onArrowDownOut={() => listRef.current?.focus()} />
+          <h1 className="ws-headline" title={headline}>
+            {headline}
+          </h1>
+          {response?.status === 'ok' && results.length > 0 && <p className="fs-took">{response.tookMs} ms</p>}
+        </header>
+        <div role="status" className="sr-only">
+          {headline}
+        </div>
+        <div className="ws-field">
+          <SearchField size="docked" value={input} onChange={setInput} onSubmit={run} autoFocus onArrowDownOut={() => listRef.current?.focus()} />
         </div>
         <div className="ws-list-scroll">
           <ResultsBody
-            query={submitted}
             response={response}
-            info={info}
+            note={note}
             selectedId={selectedId}
             onSelect={(id) => {
               setFocusPage(undefined)
@@ -164,7 +179,7 @@ function ResearchWorkspace({ info, input, setInput }: { info: BackendInfo | null
         </div>
       </div>
       {selected && layout.docked && <div className="ws-resize" {...layout.handle} />}
-      {selected && <PreviewPanel key={`${selected.documentId}:${focusPage ?? ''}`} result={selected} initialPage={focusPage} onClose={() => setSelectedId(null)} />}
+      {selected && <PreviewPanel result={selected} initialPage={focusPage} onClose={closePane} />}
     </div>
   )
 }
@@ -176,15 +191,17 @@ function SearchHome({ input, setInput, run }: { input: string; setInput: (v: str
   return (
     <div className="ws-home">
       <div className="ws-col">
-        <header className="ws-hero">
-          <h1>What do you remember?</h1>
-          <p>
+        <header className="ws-band">
+          <h1 className="ws-headline is-display">What do you remember?</h1>
+          <p className="ws-band-note">
             {folders.length
               ? 'Describe a file the way you would to a friend: a topic, a phrase, what it looked like.'
               : 'Add a folder first. DeadDrop only searches what you choose to index.'}
           </p>
         </header>
-        <SearchField size="hero" value={input} onChange={setInput} onSubmit={run} autoFocus />
+        <div className="ws-field">
+          <SearchField size="hero" value={input} onChange={setInput} onSubmit={run} autoFocus />
+        </div>
 
         {history.length > 0 && (
           <section className="ws-block" aria-label="Recent searches">
@@ -221,18 +238,13 @@ function SearchHome({ input, setInput, run }: { input: string; setInput: (v: str
         )}
 
         {folders.length === 0 ? (
-          <div className="ws-block ws-empty">
-            <EmptyState
-              title="Nothing is indexed yet"
-              actions={
-                <Button variant="primary" icon={<FolderPlus />} onClick={addFolderFlow}>
-                  Add folder
-                </Button>
-              }
-            >
-              <p>Choose a folder and DeadDrop reads what is inside, on this computer only. Nothing is uploaded.</p>
-            </EmptyState>
-          </div>
+          <section className="fs-note ws-block">
+            <h2>Nothing is indexed yet</h2>
+            <p>Choose a folder and DeadDrop reads what is inside, on this computer only. Nothing is uploaded.</p>
+            <Button variant="primary" icon={<FolderPlus />} onClick={addFolderFlow}>
+              Add folder
+            </Button>
+          </section>
         ) : (
           <section className="ws-block" aria-label="Folders">
             <SectionLabel
@@ -250,7 +262,9 @@ function SearchHome({ input, setInput, run }: { input: string; setInput: (v: str
                   <div className="ws-item-main">
                     <FolderOpen size={15} strokeWidth={1.75} aria-hidden="true" />
                     <span className="ws-folder-name">{splitPath(f.path).name || f.path}</span>
-                    <span className="mono ws-folder-path">{f.path}</span>
+                    <span className="mono ws-folder-path" title={f.path}>
+                      <bdi dir="ltr">{f.path}</bdi>
+                    </span>
                     {f.lastScanAt == null ? (
                       <span className="mono ws-folder-state">scanning</span>
                     ) : (
@@ -270,31 +284,9 @@ function SearchHome({ input, setInput, run }: { input: string; setInput: (v: str
   )
 }
 
-function ResultsBody({
-  query,
-  response,
-  info,
-  selectedId,
-  onSelect,
-  listRef,
-  answerPanel,
-}: {
-  query: string
-  response: SearchResponse | null
-  info: BackendInfo | null
-  selectedId: string | null
-  onSelect: (id: string) => void
-  listRef: React.RefObject<HTMLUListElement | null>
-  answerPanel?: React.ReactNode
-}) {
-  if (!response) {
-    return (
-      <div className="ws-status" role="status">
-        <Progress label="Searching" />
-        <span className="mono">Searching…</span>
-      </div>
-    )
-  }
+/** What happened, for the headline, and what to say about it when there is nothing to list. */
+function outcome(query: string, response: SearchResponse | null, info: BackendInfo | null): { headline: string; note?: React.ReactNode } {
+  if (!response) return { headline: 'Searching…' }
   if (response.status === 'unavailable') {
     const copy = {
       browser: {
@@ -307,50 +299,46 @@ function ResultsBody({
       },
       no_index: { title: 'Nothing is indexed yet', body: 'Add a folder and let it finish indexing, then search again.' },
     }[response.reason]
-    return (
-      <div className="ws-state">
-        <EmptyState title={copy.title}>
-          <p>{copy.body}</p>
-        </EmptyState>
-      </div>
-    )
+    return { headline: copy.title, note: <p>{copy.body}</p> }
   }
-  if (response.status === 'error') {
-    return (
-      <div className="ws-state">
-        <EmptyState title="Search failed">
-          <p className="mono selectable">{response.message}</p>
-        </EmptyState>
-      </div>
-    )
-  }
-  if (response.results.length === 0) {
-    return (
-      <div className="ws-state">
-        <EmptyState title={`No files match “${query}”`}>
-          <p>Try describing the topic differently, or search for a phrase you remember from inside the file.</p>
-        </EmptyState>
-      </div>
-    )
-  }
+  if (response.status === 'error') return { headline: 'Search failed', note: <p className="mono selectable">{response.message}</p> }
+  const n = response.results.length
+  if (n === 0) return { headline: `No files match “${query}”`, note: <p>Try describing the topic differently, or search for a phrase you remember from inside the file.</p> }
+  return { headline: n === 1 ? 'One file' : `${n} files` }
+}
+
+function ResultsBody({
+  response,
+  note,
+  selectedId,
+  onSelect,
+  listRef,
+  answerPanel,
+}: {
+  response: SearchResponse | null
+  note?: React.ReactNode
+  selectedId: string | null
+  onSelect: (id: string) => void
+  listRef: React.RefObject<HTMLUListElement | null>
+  answerPanel?: React.ReactNode
+}) {
+  if (!response) return <Skeleton />
+  if (note || response.status !== 'ok') return <div className="fs-note">{note}</div>
   return (
     <>
       {answerPanel}
-      <ResultsSection query={query} results={response.results} tookMs={response.tookMs} selectedId={selectedId} onSelect={onSelect} listRef={listRef} />
+      <ResultsSection results={response.results} selectedId={selectedId} onSelect={onSelect} listRef={listRef} />
     </>
   )
 }
 
 export function ResultsSection({
   results,
-  tookMs,
   selectedId,
   onSelect,
   listRef,
 }: {
-  query: string
   results: SearchResult[]
-  tookMs: number
   selectedId: string | null
   onSelect: (id: string) => void
   listRef?: React.RefObject<HTMLUListElement | null>
@@ -358,14 +346,13 @@ export function ResultsSection({
   const allWeak = results.every((r) => r.confidence === 'weak')
   return (
     <>
-      <div className="ws-summary mono" role="status">
-        {results.length} {results.length === 1 ? 'file' : 'files'} · {tookMs} ms
+      <div className="fs-head ws-files">
+        <span className="fs-mark" aria-hidden="true">
+          {allWeak && '○'}
+        </span>
+        <h2 className="fs-head-name">Files</h2>
       </div>
-      {allWeak && (
-        <p className="ws-weak">
-          Only weak matches. These share a few words with your search but may not be what you meant.
-        </p>
-      )}
+      {allWeak && <p className="ws-weak">Only weak matches. These share a few words with your search but may not be what you meant.</p>}
       <ResultsList results={results} selectedId={selectedId} onSelect={onSelect} onOpen={() => {}} listRef={listRef} />
     </>
   )
