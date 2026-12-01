@@ -222,7 +222,7 @@ describe('similarDocuments', () => {
     await run(db, ['src'])
     clearInterval(timer)
     expect(ticks).toBeGreaterThanOrEqual(3)
-  })
+  }, 20_000) // inserting 5,000 documents is slow on a busy machine
 
   it('is deterministic, with ties broken by name', async () => {
     const db = lib()

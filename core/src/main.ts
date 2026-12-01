@@ -19,7 +19,7 @@ const dataDir = arg('--data') ?? '.deaddrop-dev'
 const httpPort = arg('--http')
 
 const core = new Core(dataDir)
-void core.loadModelOffline().then(() => core.startIndex()) // catch up with changes made while closed
+void Promise.all([core.loadModelOffline(), core.loadOcrOffline()]).then(() => core.startIndex()) // catch up with changes made while closed
 core.watchFolders()
 
 let closing = false

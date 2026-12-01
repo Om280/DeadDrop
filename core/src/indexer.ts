@@ -202,6 +202,7 @@ export async function indexAll(db: Db, opts: { signal?: AbortSignal; onProgress?
     let chunks: ReturnType<typeof chunkSections> = []
     let pageCount: number | null = null
     let meta: string | null = null
+    let needsOcr = false
     if (file.size > MAX_FILE_BYTES) {
       status = 'skipped'
       error = 'Larger than 200 MB'
@@ -211,9 +212,10 @@ export async function indexAll(db: Db, opts: { signal?: AbortSignal; onProgress?
         chunks = chunkSections(r.sections)
         pageCount = r.pageCount ?? null
         meta = r.meta ? JSON.stringify(r.meta) : null
+        needsOcr = !!r.needsOcr
         if (!chunks.length) {
           status = 'skipped'
-          error = 'No text found'
+          error = needsOcr ? 'Waiting for text recognition' : 'No text found'
         }
       } catch (e) {
         // Unreadable or changed since it was hashed says nothing about its contents: keep what is indexed and retry next run.
@@ -229,11 +231,12 @@ export async function indexAll(db: Db, opts: { signal?: AbortSignal; onProgress?
     tx(db, () => {
       const id = existing.id
       const r = db
-        .prepare(`update documents set size=?, modified_at=?, created_at=?, indexed_at=?, hash=?, status=?, error=?, chunk_count=?, page_count=?, meta_json=? where id=?`)
-        .run(file.size, file.modifiedAt, file.createdAt, Date.now(), hash, status, error, chunks.length, pageCount, meta, id)
+        .prepare(`update documents set size=?, modified_at=?, created_at=?, indexed_at=?, hash=?, status=?, error=?, chunk_count=?, page_count=?, meta_json=?, needs_ocr=?, ocr_key=null, ocr_error=null where id=?`)
+        .run(file.size, file.modifiedAt, file.createdAt, Date.now(), hash, status, error, chunks.length, pageCount, meta, Number(needsOcr), id)
       if (!r.changes) return // its folder was removed while this file was being read
       p.changed = true
       db.prepare('delete from chunks where document_id = ?').run(id)
+      db.prepare('delete from ocr_regions where document_id = ?').run(id)
       for (const c of chunks) insertChunk.run(id, c.ordinal, c.content, c.page ?? null, c.heading ?? null, c.source)
     })
     p.done++
