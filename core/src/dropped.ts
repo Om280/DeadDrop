@@ -4,6 +4,7 @@
  */
 import { stat } from 'node:fs/promises'
 import { basename, isAbsolute } from 'node:path'
+import { setImmediate } from 'node:timers/promises'
 import { chunkSections } from './chunk.ts'
 import type { Db } from './db.ts'
 import { extract } from './extract.ts'
@@ -17,7 +18,8 @@ import type { DroppedResult, DroppedSource, Embedder, FileResult } from './types
 export const MAX_DROPPED = 10
 /** Passages compared per file: spread across the whole of it, so a long file costs no more than a short one. */
 const SAMPLE = 96
-const BATCH = 16
+/** The embedding model runs on this thread: small batches, with a pause between, keep searches answered. */
+const BATCH = 2
 const IMAGES = new Set(['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'])
 
 /** File paths from the other process. These are opened, so only plain local paths to named files are accepted. */
@@ -27,7 +29,7 @@ export function checkPaths(v: unknown): string[] {
     p.length <= 4096 &&
     !p.includes('\0') &&
     isAbsolute(p) &&
-    !/^[\\/]{2}/.test(p) && // network shares and device namespaces: opening one can reach other machines
+    !/^[\\/]{2}[?.]/.test(p) && // device namespace
     !p.replace(/^[a-zA-Z]:/, '').includes(':') // alternate data stream
   if (!Array.isArray(v) || !v.length || v.length > MAX_DROPPED || !v.every(ok)) throw new Error('Invalid parameter: paths')
   return v as string[]
@@ -55,6 +57,8 @@ export async function similarToDropped(db: Db, paths: string[], deps: DroppedDep
     const source: DroppedSource = { name: basename(path) }
     sources.push(source)
     try {
+      // Never even stat a network share: opening one reaches another machine.
+      if (/^[\\/]{2}/.test(path)) throw new Error('Files on network shares are not compared')
       const s = await stat(path)
       if (!s.isFile()) throw new Error(s.isDirectory() ? 'Drop files, not folders' : 'Not a file')
       if (s.size > MAX_FILE_BYTES) throw new Error('Larger than 200 MB')
@@ -94,6 +98,7 @@ export async function similarToDropped(db: Db, paths: string[], deps: DroppedDep
       const picked = Array.from({ length: Math.min(all.length, SAMPLE) }, (_, i) => all[Math.floor(i * step)])
       const chunks: OutsideSource['chunks'] = []
       for (let i = 0; i < picked.length; i += BATCH) {
+        await setImmediate() // let waiting searches in
         signal?.throwIfAborted()
         const part = picked.slice(i, i + BATCH)
         // Written exactly as indexing writes passages, or the scores would not compare with the stored ones.

@@ -145,9 +145,15 @@ describe('search with a file from outside the library', () => {
     await expect(drop([join(away, 'long.md')], { embedder: stopping, signal: ac.signal })).rejects.toThrow()
   })
 
+  it('skips a file on a network share without touching it, and still compares the rest', async () => {
+    const r = await drop(['\\\\no-such-host\\share\\a.pdf', '//no-such-host/share/b.pdf', join(away, 'my-pet.txt')])
+    expect(r.sources.map((s) => s.problem)).toEqual(['Files on network shares are not compared', 'Files on network shares are not compared', undefined])
+    expect(r.files.length).toBeGreaterThan(0)
+  })
+
   it('accepts only plain local file paths', () => {
     expect(checkPaths(['C:\\a\\b.txt'])).toEqual(['C:\\a\\b.txt'])
-    for (const bad of [undefined, [], 'C:\\a.txt', ['a.txt'], ['C:\\a.txt:stream.js'], ['\\\\.\\PhysicalDrive0'], ['\\\\?\\C:\\a.txt'], ['\\\\host\\share\\a.pdf'], ['//host/share/a.pdf'], ['C:\\a\0.txt'], [5], Array(11).fill('C:\\a.txt')])
+    for (const bad of [undefined, [], 'C:\\a.txt', ['a.txt'], ['C:\\a.txt:stream.js'], ['\\\\.\\PhysicalDrive0'], ['\\\\?\\C:\\a.txt'], ['C:\\a\0.txt'], [5], Array(11).fill('C:\\a.txt')])
       expect(() => checkPaths(bad), JSON.stringify(bad)).toThrow(/Invalid parameter/)
   })
 
