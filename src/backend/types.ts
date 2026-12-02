@@ -127,6 +127,20 @@ export interface SourceImage {
   scale: number
 }
 
+export interface DroppedSource {
+  name: string
+  /** Why it could not be compared. */
+  problem?: string
+  /** It is already in the library (or a copy of a file that is), under this name. */
+  indexedAs?: string
+}
+/** What is close to files from anywhere. Nothing about those files is stored. */
+export interface DroppedResult {
+  sources: DroppedSource[]
+  files: SimilarFile[]
+  pictures: FileResult[]
+}
+
 export type FileSearchResponse = ({ status: 'ok' } & FileSearchOk) | { status: 'unavailable' } | { status: 'error'; message: string }
 
 /** Indexing state as the sidebar shows it. Every variant renders; only real data fills it. */

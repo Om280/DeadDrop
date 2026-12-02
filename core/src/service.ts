@@ -14,6 +14,7 @@ import type { Embedder, IndexState } from './types.ts'
 import { FolderWatcher } from './watcher.ts'
 import { OcrHost } from './ocr/host.ts'
 import { OCR_DET, OCR_ID, OCR_REC } from './ocr/manifest.ts'
+import { checkPaths, similarToDropped } from './dropped.ts'
 import { ocrPass, ocrPending, regionsOf } from './ocrindex.ts'
 import { VisualHost } from './visual/host.ts'
 import { VISUAL, VISUAL_ID } from './visual/manifest.ts'
@@ -454,6 +455,19 @@ export class Core {
         this.similar = new AbortController()
         return similarFiles(this.db, uids, this.embedder, this.similar.signal)
       }
+      case 'files.dropped': {
+        const paths = checkPaths(params.paths)
+        this.similar?.abort() // one comparison at a time: each reads every vector
+        this.similar = new AbortController()
+        const visual =
+          this.visual.state === 'ready'
+            ? { embedImage: this.visualHost.embedImage.bind(this.visualHost), index: this.visualVectors, model: VISUAL_ID, vector: (id: number) => visualVector(this.db, VISUAL_ID, id) }
+            : null
+        return similarToDropped(this.db, paths, { embedder: this.embedder, pool: this.pool, visual, signal: this.similar.signal })
+      }
+      case 'files.dropped.cancel':
+        this.similar?.abort()
+        return true
       case 'answer':
         return this.answer(str('query').slice(0, 500))
       case 'llm.status':

@@ -5,7 +5,7 @@
 import { sep } from 'node:path'
 import type { Db } from './db.ts'
 import { parseQuery } from './query.ts'
-import { similarDocuments } from './similar.ts'
+import { similarDocuments, type OutsideSource } from './similar.ts'
 import { ftsQuote, snippet, terms, type VectorIndex } from './search.ts'
 import type { Embedder, FileFilter, FileReason, FileResult, FileSearchOk, FileSearchParams, SimilarFilesResult, SimilarPassage } from './types.ts'
 
@@ -285,9 +285,9 @@ export async function relatedFiles(db: Db, params: FileSearchParams, embedder: E
 const SIMILAR_STRONG = 0.83
 
 /** Indexed files whose passages are closest in meaning to these files'. */
-export async function similarFiles(db: Db, uids: string[], embedder: Embedder | null, signal?: AbortSignal): Promise<SimilarFilesResult> {
+export async function similarFiles(db: Db, uids: string[], embedder: Embedder | null, signal?: AbortSignal, outside?: OutsideSource[], exclude?: Set<number>): Promise<SimilarFilesResult> {
   if (!embedder) return { results: [], reason: 'no-model' }
-  const found = await similarDocuments(db, { uids, modelId: embedder.id, floor: embedder.floor, strongCosine: SIMILAR_STRONG, limit: 10, signal })
+  const found = await similarDocuments(db, { uids, modelId: embedder.id, floor: embedder.floor, strongCosine: SIMILAR_STRONG, limit: 10, signal, outside, exclude })
   const get = db.prepare(`select ${COLS} from documents d where d.id = ?`)
   const passage = (p: SimilarPassage): SimilarPassage => ({ text: snippet(p.text, [], 200).text, ...(p.page != null ? { page: p.page } : {}), ...(p.heading ? { heading: p.heading } : {}) })
   const results = found.results.map((r) => ({
@@ -295,7 +295,7 @@ export async function similarFiles(db: Db, uids: string[], embedder: Embedder | 
     explanation: r.explanation,
     pairs: r.pairs.map((p) => ({ source: passage(p.source), target: passage(p.target) })),
   }))
-  return found.skipped.length >= new Set(uids).size ? { results, reason: 'no-text' } : { results }
+  return !outside?.length && found.skipped.length >= new Set(uids).size ? { results, reason: 'no-text' } : { results }
 }
 
 /** Document uids from the other process. */
@@ -325,8 +325,12 @@ export function lookalikes(db: Db, uid: string, index: VectorIndex, model: strin
   const d = db.prepare('select id from documents where uid = ?').get(uid) as { id: number } | undefined
   const v = d && vector(d.id)
   if (!v) return { results: [], reason: 'no-text' }
-  const hits = index.search(db, model, v, 100).filter((h) => h.id !== d.id)
-  return { results: pictures(db, hits, VISUAL_CUT.image, [], 10).map((file) => ({ file, explanation: 'Looks similar.', pairs: [] })) }
+  return { results: picturesLikeVector(db, v, index, model, new Set([d.id])).map((file) => ({ file, explanation: 'Looks similar.', pairs: [] })) }
+}
+
+/** The pictures closest to one picture's vector, leaving out `exclude`. */
+export function picturesLikeVector(db: Db, v: Float32Array, index: VectorIndex, model: string, exclude: Set<number>): FileResult[] {
+  return pictures(db, index.search(db, model, v, 100).filter((h) => !exclude.has(h.id)), VISUAL_CUT.image, [], 10)
 }
 
 function pictures(db: Db, hits: { id: number; score: number }[], cut: { floor: number; margin: number; strong: number }, filters: FileFilter[], limit: number): FileResult[] {

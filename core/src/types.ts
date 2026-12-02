@@ -119,6 +119,20 @@ export interface SimilarFilesResult {
   reason?: 'no-model' | 'no-text'
 }
 
+export interface DroppedSource {
+  name: string
+  /** Why it could not be compared. */
+  problem?: string
+  /** It is already in the library (or a copy of a file that is), under this name. */
+  indexedAs?: string
+}
+/** What is close to files from anywhere. Nothing about those files is stored. */
+export interface DroppedResult {
+  sources: DroppedSource[]
+  files: SimilarFile[]
+  pictures: FileResult[]
+}
+
 export type IndexState =
   | { kind: 'empty' }
   | { kind: 'pending'; folders: number }

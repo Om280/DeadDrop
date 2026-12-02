@@ -17,12 +17,13 @@ import { copyPath, DATE_PRESETS, dateFilter, FAMILY_NAME, filterLabel, openBlock
 import { Thumbnail } from './Thumbnail'
 import { useCopied } from './useCopied'
 import './FilesSearch.css'
+import { droppedRows, useDropped } from './useDropped'
 
 /** Typing keeps the last listed files up while the meaning search runs, for at most this long once it starts. */
 const HOLD_MS = 600
 /** How each group differs from a plain match, in words and as a mark in the margin: never by colour alone. */
-const GROUP_NOTE = { recent: '', weak: 'Fewer words in common', related: 'Alike in subject', pictures: 'Look like your words' }
-const GROUP_MARK = { recent: '', weak: '○', related: '≈', pictures: '□' }
+const GROUP_NOTE = { recent: '', weak: 'Fewer words in common', related: 'Alike in subject', pictures: 'Look like your words', close: 'Alike in wording or topic', alike: 'Look alike' }
+const GROUP_MARK = { recent: '', weak: '○', related: '≈', pictures: '□', close: '≈', alike: '□' }
 const clamp = (i: number, n: number) => Math.max(0, Math.min(n - 1, i))
 const tokenKey = (f: FileFilter) => `${f.kind}:${filterLabel(f).text}`
 const focusVisible = (el: Element) => {
@@ -117,15 +118,22 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     const taken = new Set([...strong, ...weak, ...(related ?? [])].map((f) => f.documentId))
     return (pictures ?? []).filter((f) => !taken.has(f.documentId))
   }, [strong, weak, related, pictures])
-  const items = useMemo(() => [...strong, ...weak, ...(related ?? []), ...pics], [strong, weak, related, pics])
+  // A similar file opened from the panel, shown until the list selection moves.
+  const [viewing, setViewing] = useState<{ from: string; file: FileResult } | null>(null)
+  // A file search starts clean: nothing stays open from before, and focus is never left on what is about to go.
+  const { dropped, over, choose, clear } = useDropped(() => {
+    setSelectedId(null)
+    setViewing(null)
+    fieldRef.current?.focus()
+  })
+  const found = useMemo(() => (dropped?.result ? droppedRows(dropped.result) : null), [dropped])
+  const items = useMemo(() => (dropped ? [...(found?.files ?? []), ...(found?.pictures ?? [])] : [...strong, ...weak, ...(related ?? []), ...pics]), [dropped, found, strong, weak, related, pics])
   // With nothing else listed, "no match" waits for the pictures, however long the model takes to start.
   const picturesPending = pictures === null && related !== null
   // Also a picture result, though listed higher up: it shows its thumbnail there.
   const shownAsPicture = useMemo(() => new Set((pictures ?? []).map((f) => f.documentId)), [pictures])
   const index = items.findIndex((f) => f.documentId === selectedId)
   const current = items[index] ?? null
-  // A similar file opened from the panel, shown until the list selection moves.
-  const [viewing, setViewing] = useState<{ from: string; file: FileResult } | null>(null)
   const selected = viewing && viewing.from === current?.documentId ? viewing.file : current
 
   useEffect(() => {
@@ -135,7 +143,14 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     if (selectedId) document.getElementById(`file-${selectedId}`)?.scrollIntoView?.({ block: 'nearest' })
   }, [selectedId])
 
+  /** Back to ordinary search, with the field ready: whatever was dropped is let go. */
+  const leaveDropped = () => {
+    clear()
+    setSelectedId(null)
+    fieldRef.current?.focus()
+  }
   const onInput = (v: string) => {
+    if (dropped) clear()
     pendingFocus.current = undefined // typing cancels a focus move still waiting on a removed filter
     setInput(v)
     if (!v.trim()) setLiteral([]) // dismissed wordings only apply to the query they came from
@@ -186,9 +201,12 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     fieldRef.current?.focus()
   }
   const onRootKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && (selected || e.target === listRef.current)) {
+    if (e.key === 'Escape' && (selected || (!dropped && e.target === listRef.current))) {
       e.preventDefault()
       closeDetail()
+    } else if (e.key === 'Escape' && dropped) {
+      e.preventDefault()
+      leaveDropped()
     }
   }
   const onFieldKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -197,7 +215,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       if (response?.query !== input) return // the list still answers the previous words
       if (index < 0) setSelectedId(items[0].documentId)
       listRef.current?.focus()
-    } else if (e.key === 'Escape' && !selected && input) {
+    } else if (e.key === 'Escape' && !selected && input && !dropped) {
       e.preventDefault()
       onInput('')
     }
@@ -249,7 +267,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     setSelectedId(id)
     setViewing(null)
   }, [setViewing])
-  const words = useMemo(() => (ok?.text ?? '').split(/\s+/).filter((w) => w.length > 1), [ok])
+  const words = useMemo(() => (dropped ? [] : (ok?.text ?? '').split(/\s+/).filter((w) => w.length > 1)), [ok, dropped])
   const row = (f: FileResult) => (
     <FileRow
       key={f.documentId}
@@ -262,8 +280,8 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       picture={shownAsPicture.has(f.documentId)}
     />
   )
-  const group = (id: 'recent' | 'weak' | 'related' | 'pictures', label: string, list: FileResult[]) => (
-    <div key={id} role="group" aria-labelledby={`${uid}-${id}`} aria-describedby={GROUP_NOTE[id] && `${uid}-${id}-note`} className={`fs-group is-${id} ${id === 'pictures' ? 'is-related' : ''}`}>
+  const group = (id: 'recent' | 'weak' | 'related' | 'pictures' | 'close' | 'alike', label: string, list: FileResult[]) => (
+    <div key={id} role="group" aria-labelledby={`${uid}-${id}`} aria-describedby={GROUP_NOTE[id] && `${uid}-${id}-note`} className={`fs-group is-${id} ${id === 'pictures' || id === 'close' || id === 'alike' ? 'is-related' : ''}`}>
       <div className="fs-head">
         <span className="fs-mark" aria-hidden="true">
           {GROUP_MARK[id]}
@@ -392,7 +410,45 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     )
   }
   if (!response) headline = 'What are you looking for?'
-  const display = resting
+  let status = announce || (picturesPending ? 'Looking at pictures…' : '')
+  if (dropped) {
+    // Searching with a file takes the list's place until it is left again.
+    const what = dropped.names.length === 1 ? dropped.names[0] : `${dropped.names.length} files`
+    waiting = !dropped.result && !dropped.error
+    const unread = !!dropped.result?.sources.every((s) => s.problem)
+    headline = waiting ? `Comparing ${what}…` : dropped.error ? 'Could not compare' : unread ? `Could not compare ${what}` : items.length ? `Like ${what}` : `Nothing close to ${what}`
+    const skipped = dropped.result?.sources.filter((s) => s.problem).length ?? 0
+    status = waiting ? headline : headline + (items.length ? ` · ${items.length === 1 ? 'One' : items.length} found` : '') + (skipped ? ` · ${skipped} not compared` : '')
+    const notes = dropped.result?.sources.filter((s) => s.problem || s.indexedAs) ?? []
+    body = (
+      <>
+        <div className="fs-dropped">
+          <p>{waiting ? 'Read on this computer, compared, and not kept.' : 'Being similar does not mean one supports the other. The files you chose were not added to your library.'}</p>
+          {dropped.error && <p className="mono selectable">{dropped.error}</p>}
+          {notes.length > 0 && (
+            <ul>
+              {notes.map((s, i) => (
+                <li key={i}>
+                  <strong>{s.name}</strong>: {s.problem ?? `already in your library as ${s.indexedAs}`}
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button size="sm" onClick={leaveDropped}>
+            {waiting ? 'Cancel' : 'Back to search'}
+          </Button>
+        </div>
+        {waiting && <Skeleton />}
+        {items.length > 0 && (
+          <div ref={listRef} className="fs-list" role="listbox" aria-label="Similar files" tabIndex={0} aria-activedescendant={current ? `file-${current.documentId}` : undefined} onKeyDown={onListKeyDown}>
+            {!!found?.files.length && group('close', 'Close in content', found.files)}
+            {!!found?.pictures.length && group('alike', 'Pictures like it', found.pictures)}
+          </div>
+        )}
+      </>
+    )
+  }
+  const display = resting && !dropped
 
   return (
     <div
@@ -401,20 +457,26 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       style={{ '--preview-w': `${layout.width}px` } as React.CSSProperties}
       onKeyDown={onRootKeyDown}
     >
+      {over && (
+        <div className="fs-drop" aria-hidden="true">
+          <p>Drop to find files like these</p>
+          <span>Nothing is added to your library.</span>
+        </div>
+      )}
       <div className="ws-list-pane">
         <header className="ws-band">
           {(!response || waiting) && <Progress label={waiting ? headline.replace('…', '') : 'Searching'} />}
           <h1 key={String(display)} className={`ws-headline ${display ? 'is-display' : ''}`} title={display ? undefined : headline}>
             {headline}
           </h1>
-          {resting ? (
+          {display ? (
             <p className="ws-band-note">A type, a date or a folder in your words becomes a filter. Quote a phrase to match it exactly.</p>
           ) : (
-            ok && items.length > 0 && <p className="fs-took">{Math.max(1, Math.round(ok.tookMs))} ms</p>
+            !dropped && ok && items.length > 0 && <p className="fs-took">{Math.max(1, Math.round(ok.tookMs))} ms</p>
           )}
         </header>
         <div role="status" className="sr-only">
-          {announce || (picturesPending ? 'Looking at pictures…' : '')}
+          {status}
         </div>
         <div className="ws-field">
           <div className="sf">
@@ -449,7 +511,12 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
             </div>
           </div>
         </div>
-        <div ref={filtersRef} className="fs-filters">
+        <div ref={filtersRef} className={`fs-filters ${dropped ? 'is-off' : ''}`}>
+          {isDesktop && (
+            <Button variant="ghost" size="sm" className="fs-choose" onClick={() => void choose()}>
+              Search with a file…
+            </Button>
+          )}
           <label className="fs-select">
             <span className="sr-only">Type</span>
             <select value={typeValue} onChange={(e) => setKind('type', e.target.value ? { kind: 'type', value: e.target.value as FileFamily } : null)}>
@@ -516,7 +583,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       {selected && (
         <FileDetail
           file={selected}
-          query={response?.query ?? ''}
+          query={dropped ? '' : (response?.query ?? '')}
           onClose={closeDetail}
           onView={(f) => setViewing({ from: current.documentId, file: f })}
           back={selected === current ? undefined : { name: current.name, go: () => setViewing(null) }}

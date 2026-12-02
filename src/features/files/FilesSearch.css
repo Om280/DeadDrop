@@ -808,6 +808,56 @@
 }
 
 /* ---------- Windows High Contrast ---------- */
+/* ---------- Searching with a file ---------- */
+.fs-choose {
+  white-space: nowrap;
+}
+/* The filters narrow an ordinary search; a search with a file ignores them. */
+.fs-filters.is-off > label,
+.fs-filters.is-off > ul {
+  display: none;
+}
+.fs-dropped {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-4) var(--margin) var(--space-4) calc(var(--margin) + var(--edge));
+  font: var(--t-small);
+  color: var(--ash);
+}
+.fs-dropped ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.fs-pane {
+  position: relative;
+}
+.fs-drop {
+  position: absolute;
+  inset: var(--space-3);
+  z-index: 50;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  background: var(--bg);
+  outline: 2px dashed var(--signal);
+  outline-offset: -2px;
+  pointer-events: none;
+}
+.fs-drop p {
+  margin: 0;
+  font: var(--t-title);
+  color: var(--ink);
+}
+.fs-drop span {
+  font: var(--t-small);
+  color: var(--ash);
+}
+
 @media (forced-colors: active) {
   .fs-token,
   .ws-modebar .segmented {
@@ -863,5 +913,8 @@
   }
   .src-mark polygon + polygon {
     stroke: CanvasText;
+  }
+  .fs-drop {
+    outline-color: Highlight;
   }
 }

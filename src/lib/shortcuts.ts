@@ -3,7 +3,7 @@ export const SHORTCUTS: [string, string][] = [
   ['Ctrl K', 'Focus search'],
   ['↑ ↓', 'Move through suggestions and results'],
   ['Enter', 'Search, or open the selected suggestion or file'],
-  ['Esc', 'Close suggestions, clear the field, close the preview'],
+  ['Esc', 'Close suggestions, clear the field, close the preview, leave a file search'],
   ['Ctrl Enter', 'Show the selected file in Explorer (Files)'],
   ['Ctrl C', 'Copy the selected file path, when no text is selected (Files)'],
   ['← →', 'Resize the preview (when its edge has focus)'],

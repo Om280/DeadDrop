@@ -85,7 +85,7 @@ const REASON_TEXT: Record<Exclude<FileReason, 'name-fuzzy'>, string> = {
   'content-some': 'Some of your words match',
   path: 'Folder name matches',
   semantic: 'Similar in meaning',
-  visual: 'Looks like your words',
+  visual: 'Matched by what it shows',
 }
 const NAME_ORDER: FileReason[] = ['name-exact', 'name-prefix', 'name', 'name-fuzzy']
 const TEXT_ORDER: FileReason[] = ['phrase', 'content', 'content-some']
