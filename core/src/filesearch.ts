@@ -314,8 +314,10 @@ export async function picturesLike(db: Db, params: FileSearchParams, embedText: 
   const { text, phrases, filters } = resolve(db, params)
   if (!text || phrases.length) return [] // a quoted phrase asks for those words
   const v = await embedText(text)
-  // A filter may leave only pictures far down the whole ranking, so look further when there is one.
-  return pictures(db, index.search(db, model, v, filters.length ? 2000 : 100), VISUAL_CUT.text, filters, 24)
+  // Ranked among the pictures the filters allow, so a selective filter never loses its only matches.
+  const w = where(filters)
+  const allow = filters.length ? new Set((db.prepare(`select d.id from documents d where d.family = 'image' ${w.sql}`).all(...w.args) as { id: number }[]).map((r) => r.id)) : undefined
+  return pictures(db, index.search(db, model, v, 100, allow), VISUAL_CUT.text, filters, 24)
 }
 
 /** Pictures that look like this one. */

@@ -207,10 +207,12 @@ export class Core {
     if (!visualPending(this.db, VISUAL_ID)) return
     this.visualAgain = false
     const abort = (this.visualAbort = new AbortController())
-    let seen = 0
+    let refreshed = Date.now()
     const onDocument = (p: string) => {
       this.visualCurrent = p
-      if (++seen % 25 === 0) this.visualVectors.version++ // a first pass takes hours: what is done is searchable
+      if (Date.now() - refreshed < 60_000) return
+      refreshed = Date.now()
+      this.visualVectors.version++ // a first pass takes hours: what is done is searchable, rebuilt at most once a minute
     }
     this.visualRunning = visualPass(this.db, this.visualHost, VISUAL_ID, { signal: abort.signal, onDocument })
       .then(

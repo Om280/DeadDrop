@@ -39,11 +39,12 @@ export class VectorIndex {
   }
 
   /** Top-k chunk ids by cosine (vectors are unit length, so a dot product). */
-  search(db: Db, modelId: string, q: Float32Array, k: number): { id: number; score: number }[] {
+  search(db: Db, modelId: string, q: Float32Array, k: number, allow?: Set<number>): { id: number; score: number }[] {
     if (this.builtFor !== this.version) this.build(db, modelId)
     const n = this.ids.length
     const top: { id: number; score: number }[] = []
     for (let i = 0; i < n; i++) {
+      if (allow && !allow.has(this.ids[i])) continue
       let s = 0
       const o = i * this.dims
       for (let j = 0; j < this.dims; j++) s += this.data[o + j] * q[j]
