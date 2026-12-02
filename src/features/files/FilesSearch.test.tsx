@@ -667,7 +667,7 @@ describe('pictures', () => {
     expect(b.findPictures).toHaveBeenCalledWith({ query: 'meadow', filters: [], literal: [] })
     expect(screen.getByRole('status').textContent).toBe('One file · One related · One picture')
     await waitFor(() => expect(b.thumbnail).toHaveBeenCalledWith('barn.jpg'))
-    expect(b.thumbnail).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(b.thumbnail).toHaveBeenCalledTimes(3)) // pictures listed higher up show one too
   })
 
   it('does not wait for pictures to show related files, nor for related files to show pictures', async () => {
@@ -688,7 +688,8 @@ describe('pictures', () => {
     let answer!: (p: FileResult[]) => void
     b.findPictures.mockImplementation(() => new Promise<FileResult[]>((r) => (answer = r)))
     await search('zzz')
-    expect(await screen.findByText('Looking at pictures…', undefined, { timeout: 2000 })).toBeTruthy()
+    await screen.findAllByText('Looking at pictures…', undefined, { timeout: 2000 })
+    expect(screen.getByRole('status').textContent).toBe('Looking at pictures…') // announced, not only shown
     await new Promise((r) => setTimeout(r, 900)) // a cold model takes seconds: no false "no match" meanwhile
     expect(screen.queryByText('No files match “zzz”')).toBeNull()
     await act(async () => answer([]))

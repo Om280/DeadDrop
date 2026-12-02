@@ -48,8 +48,8 @@ describe('Thumbnail', () => {
     thumbnail.mockRejectedValueOnce(new Error('no')).mockResolvedValue({ data: 'BBBB', width: 1, height: 1, scale: 1 })
     const first = render(<Thumbnail uid="plain-1" version={1} />)
     await act(async () => {})
-    expect(first.container.querySelector('img')).toBeNull() // nothing drawn, the box stays
-    expect(first.container.querySelector('.fs-thumb')).toBeTruthy()
+    expect(first.container.querySelector('img')).toBeNull() // nothing drawn
+    expect(first.container.querySelector('.fs-thumb')).toBeNull() // and no empty box left behind
     first.unmount()
     const second = render(<Thumbnail uid="plain-1" version={1} />)
     await act(async () => {})

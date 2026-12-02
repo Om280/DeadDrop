@@ -22,6 +22,7 @@ export function Thumbnail({ uid, version }: { uid: string; version: number }) {
   const box = useRef<HTMLSpanElement>(null)
   const [near, setNear] = useState(typeof IntersectionObserver === 'undefined') // without an observer, load at once
   const [image, setImage] = useState<SourceImage | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (near || !box.current) return
     const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setNear(true), { rootMargin: '240px' })
@@ -33,12 +34,13 @@ export function Thumbnail({ uid, version }: { uid: string; version: number }) {
     let gone = false
     load(uid, version).then(
       (r) => !gone && setImage(r),
-      () => {}, // nothing is drawn; the row still reads without it
+      () => !gone && setFailed(true), // the row reads without it; no empty box is left behind
     )
     return () => {
       gone = true
     }
   }, [near, uid, version])
+  if (failed) return null
   return (
     <span ref={box} className="fs-thumb" aria-hidden="true">
       {image && <img alt="" width={image.width} height={image.height} src={`data:image/jpeg;base64,${image.data}`} />}

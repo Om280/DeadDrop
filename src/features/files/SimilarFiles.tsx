@@ -79,18 +79,16 @@ export function SimilarFiles({ file, onView, found, kind = 'files' }: { file: Fi
                 {r.file.confidence === 'weak' ? '○' : '●'}
               </span>
               <h4>
-                <Button variant="ghost" size="sm" data-uid={r.file.uid} title={r.file.path} onClick={() => onView(r.file)}>
+                <Button variant="ghost" size="sm" data-uid={`${kind}:${r.file.uid}`} title={r.file.path} onClick={() => onView(r.file)}>
                   {r.file.name}
                 </Button>
               </h4>
               {kind === 'pictures' && <Thumbnail uid={r.file.uid} version={r.file.modifiedAt} />}
               {sharesName(r.file.name) && <p className="mono selectable">{r.file.path}</p>}
-              {(kind === 'files' || r.explanation) && (
-                <p>
-                  {kind === 'files' && <span className="fs-similar-word">{r.file.confidence === 'weak' ? 'Loose match.' : 'Close match.'} </span>}
-                  {r.explanation}
-                </p>
-              )}
+              <p>
+                <span className="fs-similar-word">{r.file.confidence === 'weak' ? 'Loose match.' : 'Close match.'} </span>
+                {kind === 'files' && r.explanation}
+              </p>
               {r.pairs[0] && (
                 <dl className="fs-pair selectable">
                   <Passage label="This file" p={r.pairs[0].source} repeated={r.pairs[0].source.text === results[i - 1]?.pairs[0]?.source.text} />

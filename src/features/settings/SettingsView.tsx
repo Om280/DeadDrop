@@ -1,6 +1,6 @@
 import { useNow } from '../../lib/useNow'
 import { FolderPlus, X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { BackendInfo, CoreStatus } from '../../backend/types'
 import { Button, IconButton, Kbd } from '../../components/ui'
 import { formatDate } from '../../lib/format'
@@ -34,6 +34,12 @@ type ModelStatus = NonNullable<CoreStatus['ocr']>
 /** An optional local model: what it is, where it stands, and the one button that moves it on. */
 function Optional({ title, note, what, install, model, fallbackMB, status, leftOf, idle, after }: { title: string; note: string; what: string; install: string; model: string; fallbackMB: number; status?: ModelStatus; leftOf: string; idle: string; after: string }) {
   const lower = what.toLowerCase()
+  const statusRef = useRef<HTMLElement>(null)
+  const pressed = useRef(false)
+  useEffect(() => {
+    // The button leaves once installed: keep focus where the outcome is told, but only if it was pressed.
+    if (status?.state === 'ready' && pressed.current && document.activeElement === document.body) statusRef.current?.focus()
+  }, [status?.state])
   return (
     <Group title={title} note={note}>
       <dl className="set-facts">
@@ -42,7 +48,7 @@ function Optional({ title, note, what, install, model, fallbackMB, status, leftO
           {model} · ~{status?.approxMB ?? fallbackMB} MB
         </dd>
         <dt>Status</dt>
-        <dd>
+        <dd ref={statusRef} tabIndex={-1}>
           {!status && <span className="set-dim">Needs the desktop app (or the dev bridge).</span>}
           {status?.state === 'ready' && (
             <span className="set-dim">
@@ -64,13 +70,14 @@ function Optional({ title, note, what, install, model, fallbackMB, status, leftO
         {status?.state === 'error' && `${what} stopped. ${status.error ?? ''}`}
       </p>
       {status?.state === 'downloading' && <Progress value={(status.progress ?? 0) / 100} label={`${what} download`} />}
-      {(status?.state === 'missing' || status?.state === 'error' || status?.state === 'downloading') && (
+      {(status?.state === 'missing' || status?.state === 'error' || status?.state === 'downloading' || status?.state === 'loading') && (
         <div className="set-actions">
           <Button
             variant="secondary"
-            aria-disabled={status.state === 'downloading'} // kept in place, so pressing it does not lose focus
+            aria-disabled={status.state === 'downloading' || status.state === 'loading'} // kept in place, so pressing it does not lose focus
             onClick={async () => {
-              if (status.state === 'downloading') return
+              if (status.state === 'downloading' || status.state === 'loading') return
+              pressed.current = true
               await call(status.state === 'error' ? 'index.start' : install)
               await refreshStatus()
             }}

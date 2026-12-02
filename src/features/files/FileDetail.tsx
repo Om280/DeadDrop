@@ -45,8 +45,8 @@ export function FileDetail({ file, query, onClose, onView, back }: { file: FileR
     turn(scrollRef.current, step.current)
     step.current = 0
   }, [file.documentId])
-  const view = (f: FileResult) => {
-    if (!away) followed.current = f.uid
+  const view = (kind: 'files' | 'pictures') => (f: FileResult) => {
+    if (!away) followed.current = `${kind}:${f.uid}`
     step.current = 1
     onView(f)
   }
@@ -136,8 +136,8 @@ export function FileDetail({ file, query, onClose, onView, back }: { file: FileR
             <dd className="mono selectable meta-path">{file.path}</dd>
           </dl>
         </section>
-        {file.content === 'indexed' && <SimilarFiles file={file} onView={view} found={found} />}
-        {file.family === 'image' && <SimilarFiles file={file} onView={view} found={found} kind="pictures" />}
+        {file.content === 'indexed' && <SimilarFiles file={file} onView={view('files')} found={found} />}
+        {file.family === 'image' && <SimilarFiles file={file} onView={view('pictures')} found={found} kind="pictures" />}
       </div>
     </Pane>
   )

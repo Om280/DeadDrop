@@ -120,6 +120,8 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const items = useMemo(() => [...strong, ...weak, ...(related ?? []), ...pics], [strong, weak, related, pics])
   // With nothing else listed, "no match" waits for the pictures, however long the model takes to start.
   const picturesPending = pictures === null && related !== null
+  // Also a picture result, though listed higher up: it shows its thumbnail there.
+  const shownAsPicture = useMemo(() => new Set((pictures ?? []).map((f) => f.documentId)), [pictures])
   const index = items.findIndex((f) => f.documentId === selectedId)
   const current = items[index] ?? null
   // A similar file opened from the panel, shown until the list selection moves.
@@ -257,6 +259,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       date={formatDate(f.modifiedAt, now)}
       selected={f.documentId === selectedId}
       onSelect={select}
+      picture={shownAsPicture.has(f.documentId)}
     />
   )
   const group = (id: 'recent' | 'weak' | 'related' | 'pictures', label: string, list: FileResult[]) => (
@@ -291,7 +294,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     const n = ok.results.length
     if (n === 0) announce = related === null || picturesPending ? '' : related.length || pics.length ? 'No exact matches' : folders.length === 0 ? 'Nothing is indexed yet' : 'No files found'
     else announce = ok.truncated ? `Showing the first ${formatCount(n)} files` : (n === 1 ? 'One file' : `${formatCount(n)} files`)
-    if (related?.length) announce += ` · ${related.length === 1 ? 'One' : related.length} related${pics.length ? '' : ' by meaning'}`
+    if (related?.length && (n > 0 || !picturesPending)) announce += ` · ${related.length === 1 ? 'One' : related.length} related${pics.length ? '' : ' by meaning'}`
     if (pics.length) announce += ` · ${pics.length === 1 ? 'One picture' : `${formatCount(pics.length)} pictures`}`
   }
 
@@ -410,7 +413,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
           )}
         </header>
         <div role="status" className="sr-only">
-          {announce}
+          {announce || (picturesPending ? 'Looking at pictures…' : '')}
         </div>
         <div className="ws-field">
           <div className="sf">
@@ -550,11 +553,13 @@ const FileRow = memo(function FileRow({
   date,
   selected,
   onSelect,
+  picture,
 }: {
   file: FileResult
   words: string[]
   dir: string
   date: string
+  picture: boolean
   selected: boolean
   onSelect: (id: string) => void
 }) {
@@ -588,7 +593,7 @@ const FileRow = memo(function FileRow({
           ))}
         </span>
       )}
-      {file.reasons.includes('visual') && <Thumbnail uid={file.uid} version={file.modifiedAt} />}
+      {(picture || file.reasons.includes('visual')) && <Thumbnail uid={file.uid} version={file.modifiedAt} />}
       {file.snippet && (
         <p className={`fs-snippet ${file.family === 'code' || file.family === 'data' || file.snippet.source === 'ocr' ? 'is-plain' : ''} ${file.snippet.source === 'ocr' ? 'is-ocr' : ''}`}>
           <Highlighted passage={file.snippet} />
