@@ -1,6 +1,6 @@
 import { checkOpen } from './openPolicy'
 import { createSupervisor, type CoreHealth } from './supervisor'
-import type { AnswerResponse, BackendInfo, CoreStatus, FileResult, FileSearchOk, FileSearchParams, FileSearchResponse, RegionPage, SearchResponse, SimilarFilesResult, SourceImage } from './types'
+import type { AnswerResponse, BackendInfo, CoreStatus, DroppedResult, FileResult, FileSearchOk, FileSearchParams, FileSearchResponse, RegionPage, SearchResponse, SimilarFilesResult, SourceImage } from './types'
 
 export { checkOpen } from './openPolicy'
 
@@ -94,6 +94,45 @@ export async function pickFolder(): Promise<string | null> {
   const picked = await open({ directory: true, multiple: false, title: 'Choose a folder to index' })
   return typeof picked === 'string' ? picked : null
 }
+
+/** The native file picker, for searching with files. Empty when cancelled or outside the desktop app. */
+export async function pickFiles(): Promise<string[]> {
+  if (!isDesktop) return []
+  const { open } = await import('@tauri-apps/plugin-dialog')
+  const picked = await open({ multiple: true, title: 'Find files similar to these', filters: [{ name: 'Documents and pictures', extensions: ['pdf', 'docx', 'txt', 'md', 'csv', 'png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }, { name: 'All files', extensions: ['*'] }] })
+  return Array.isArray(picked) ? picked : typeof picked === 'string' ? [picked] : []
+}
+
+export type FileDrop = { type: 'over' } | { type: 'leave' } | { type: 'drop'; paths: string[] }
+
+/** Files dragged over the window. Only the desktop app learns their paths. Returns the unsubscribe. */
+export function watchFileDrops(on: (e: FileDrop) => void): () => void {
+  if (!isDesktop) {
+    if (!import.meta.env.DEV) return () => {}
+    // The browser cannot know a dropped file's path; tests and captures send one by this event.
+    const handle = (e: Event) => on((e as CustomEvent<FileDrop>).detail)
+    addEventListener('deaddrop:drop', handle)
+    return () => removeEventListener('deaddrop:drop', handle)
+  }
+  let gone = false
+  let stop: (() => void) | undefined
+  void import('@tauri-apps/api/webview').then(async ({ getCurrentWebview }) => {
+    const unlisten = await getCurrentWebview().onDragDropEvent(({ payload: p }) => {
+      if (gone) return
+      on(p.type === 'drop' ? { type: 'drop', paths: p.paths } : { type: p.type === 'leave' ? 'leave' : 'over' })
+    })
+    if (gone) unlisten() // cleanup ran while subscribing
+    else stop = unlisten
+  })
+  return () => {
+    gone = true
+    stop?.()
+  }
+}
+
+/** What is indexed that resembles these files. Nothing about them is stored. */
+export const findDropped = (paths: string[]) => call<DroppedResult>('files.dropped', { paths })
+export const cancelDropped = () => call('files.dropped.cancel').catch(() => {})
 
 export async function openFile(path: string): Promise<void> {
   const check = checkOpen(path)

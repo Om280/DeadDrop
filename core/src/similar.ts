@@ -99,12 +99,18 @@ function scoreOf(c: number[], chunks: number): number {
   return Math.min(1, Math.max(0, base + bonus - penalty))
 }
 
+/** Passages of a file that is not in the index: compared like a document's, never stored. */
+export interface OutsideSource {
+  name: string
+  chunks: { text: string; page?: number; heading?: string; vec: Float32Array }[]
+}
+
 export async function similarDocuments(
   db: Db,
-  o: { uids: string[]; modelId: string; floor: number; strongCosine: number; limit?: number; signal?: AbortSignal },
+  o: { uids: string[]; modelId: string; floor: number; strongCosine: number; limit?: number; signal?: AbortSignal; outside?: OutsideSource[]; exclude?: Set<number> },
 ): Promise<{ results: SimilarDocument[]; skipped: SimilarSkipped[]; tookMs: number }> {
   const uids = new Set(o.uids)
-  if (uids.size > MAX_REPS_TOTAL) throw new Error(`Choose at most ${MAX_REPS_TOTAL} documents`) // each needs a representative
+  if (uids.size + (o.outside?.length ?? 0) > MAX_REPS_TOTAL) throw new Error(`Choose at most ${MAX_REPS_TOTAL} documents`) // each needs a representative
   const t0 = performance.now()
   const skipped: SimilarSkipped[] = []
   const limit = o.limit ?? 20
@@ -137,6 +143,13 @@ export async function similarDocuments(
     if (chunks.length) perSource.push({ src, chunks })
     else skipped.push({ uid: src.uid, name: src.name, reason: rows.length && !mine.length ? 'other-model' : 'no-vectors' })
   }
+  // Outside files join as sources with no row of their own (a negative id excludes nothing).
+  o.outside?.forEach((f, i) => {
+    const chunks = f.chunks.filter((c) => c.text.length >= MIN_CHARS && (!bytes || c.vec.length * 4 === bytes))
+    if (!chunks.length) return
+    bytes ||= chunks[0].vec.length * 4
+    perSource.push({ src: { id: -1 - i, uid: '', name: f.name }, chunks: chunks.map((c) => ({ id: -1, ...c })) })
+  })
   if (!perSource.length) return done([])
 
   const perCap = Math.min(MAX_REPS_PER_SOURCE, Math.max(1, Math.floor(MAX_REPS_TOTAL / perSource.length)))
@@ -145,7 +158,7 @@ export async function similarDocuments(
   )
   const R = reps.length
   const dims = bytes / 4
-  const excluded = new Set(sources.map((s) => s.id))
+  const excluded = new Set([...sources.map((s) => s.id), ...(o.exclude ?? [])])
 
   // One pass over every other chunk: keep the best chunk per (document, representative).
   const hits = new Map<number, Hit>()

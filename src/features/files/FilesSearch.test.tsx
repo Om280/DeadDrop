@@ -9,6 +9,10 @@ const b = vi.hoisted(() => ({
   openCheck: { ok: true } as { ok: true } | { ok: false; reason: string },
   searchFiles: vi.fn(),
   searchFilesByMeaning: vi.fn(),
+  findDropped: vi.fn(),
+  cancelDropped: vi.fn(async () => {}),
+  pickFiles: vi.fn(async (): Promise<string[]> => []),
+  drops: [] as ((e: { type: string; paths?: string[] }) => void)[],
   findSimilarFiles: vi.fn(),
   findPictures: vi.fn(),
   findLookalikes: vi.fn(),
@@ -25,6 +29,13 @@ vi.mock('../../backend', () => ({
   checkOpen: () => b.openCheck,
   searchFiles: b.searchFiles,
   searchFilesByMeaning: b.searchFilesByMeaning,
+  findDropped: b.findDropped,
+  cancelDropped: b.cancelDropped,
+  pickFiles: b.pickFiles,
+  watchFileDrops: (on: (e: { type: string; paths?: string[] }) => void) => {
+    b.drops.push(on)
+    return () => b.drops.splice(b.drops.indexOf(on), 1)
+  },
   findSimilarFiles: b.findSimilarFiles,
   findPictures: b.findPictures,
   findLookalikes: b.findLookalikes,
@@ -661,7 +672,7 @@ describe('pictures', () => {
     expect(within(group).getAllByRole('option')).toHaveLength(1) // the others are already listed above
     expect(within(group).getByText('barn.jpg')).toBeTruthy()
     expect(screen.getByText('Look like your words')).toBeTruthy()
-    expect(screen.queryByText('Looks like your words')).toBeNull() // the heading says it
+    expect(screen.queryByText('Matched by what it shows')).toBeNull() // the heading says it
     const text = screen.getByRole('listbox').textContent!
     expect(text.indexOf('Related by meaning')).toBeLessThan(text.indexOf('Pictures'))
     expect(b.findPictures).toHaveBeenCalledWith({ query: 'meadow', filters: [], literal: [] })
@@ -726,7 +737,7 @@ describe('pictures', () => {
     b.findPictures.mockResolvedValue([pic('a.jpg')])
     await search()
     fireEvent.click(await screen.findByRole('option', { name: /a\.jpg/ }, { timeout: 2000 }))
-    expect(screen.getByText('Looks like your words')).toBeTruthy()
+    expect(screen.getByText('Matched by what it shows')).toBeTruthy()
   })
 
   it('arrow keys move through pictures like any other row', async () => {
@@ -796,5 +807,83 @@ describe('similar pictures', () => {
     await open()
     press()
     expect(await screen.findByText('Similar pictures could not be searched.')).toBeTruthy()
+  })
+})
+
+describe('searching with a file', () => {
+  const match = { file: file('close.pdf', { reasons: ['semantic'] }), explanation: 'x', pairs: [{ source: { text: 'mine' }, target: { text: 'their closest passage', page: 3 } }] }
+  const answer = (o: Record<string, unknown> = {}) => ({ sources: [{ name: 'essay.docx' }], files: [match], pictures: [file('like.png', { ext: 'png', family: 'image', reasons: ['visual'] })], ...o })
+  const send = (e: { type: string; paths?: string[] }) => act(async () => b.drops.forEach((on) => on(e)))
+  beforeEach(() => {
+    b.findDropped.mockReset().mockResolvedValue(answer())
+    b.cancelDropped.mockClear()
+    b.pickFiles.mockReset().mockResolvedValue([])
+  })
+
+  it('shows an overlay while dragging, then what is close, and goes back with the field focused', async () => {
+    render(<Controlled />)
+    await send({ type: 'over' })
+    expect(screen.getByText('Drop to find files like these')).toBeTruthy()
+    await send({ type: 'drop', paths: ['C:\\x\\essay.docx'] })
+    expect(screen.queryByText('Drop to find files like these')).toBeNull()
+    expect(b.findDropped).toHaveBeenCalledExactlyOnceWith(['C:\\x\\essay.docx'])
+    expect(await screen.findByRole('heading', { level: 1, name: 'Like essay.docx' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Close in content' }).textContent).toContain('their closest passage')
+    expect(screen.getByRole('group', { name: 'Pictures like it' }).textContent).toContain('like.png')
+    expect(screen.getByText(/does not mean one supports the other.*not added to your library/)).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Like essay.docx · 2 found')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to search' }))
+    expect(screen.queryByRole('group', { name: 'Close in content' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByLabelText('Search your files'))
+    expect(b.cancelDropped).not.toHaveBeenCalled() // nothing was still running
+  })
+
+  it('can be chosen without dragging, cancelled while working, and a late answer is ignored', async () => {
+    let late!: (v: unknown) => void
+    b.findDropped.mockImplementation(() => new Promise((r) => (late = r)))
+    b.pickFiles.mockResolvedValue(['C:\\a.pdf', 'C:\\b.pdf'])
+    render(<Controlled />)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Search with a file…' })))
+    expect(screen.getByRole('status').textContent).toBe('Comparing 2 files…')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(b.cancelDropped).toHaveBeenCalledTimes(1)
+    await act(async () => late(answer()))
+    expect(screen.queryByRole('group', { name: 'Close in content' })).toBeNull()
+  })
+
+  it('says why a file could not be used or is already here, and that nothing was close', async () => {
+    b.findDropped.mockResolvedValue({ sources: [{ name: 'a.mp3', problem: 'This kind of file cannot be read' }, { name: 'b.pdf', indexedAs: 'old.pdf' }], files: [], pictures: [] })
+    render(<Controlled />)
+    await send({ type: 'drop', paths: ['C:\\a.mp3', 'C:\\b.pdf'] })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nothing close to 2 files' })).toBeTruthy()
+    expect(screen.getByText(/This kind of file cannot be read/)).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('1 not compared')
+    expect(screen.getByText(/already in your library as old\.pdf/)).toBeTruthy()
+  })
+
+  it('keeps the typed words through Escape, takes focus, and says when nothing could be read', async () => {
+    b.findDropped.mockResolvedValue({ sources: [{ name: 'a.mp3', problem: 'This kind of file cannot be read' }], files: [], pictures: [] })
+    render(<Controlled />)
+    typeInto('invoice')
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await send({ type: 'drop', paths: ['C:\\a.mp3'] })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Could not compare a.mp3' })).toBeTruthy()
+    const field = screen.getByLabelText('Search your files') as HTMLInputElement
+    expect(document.activeElement).toBe(field)
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('button', { name: 'Back to search' })).toBeNull()
+    expect(field.value).toBe('invoice')
+  })
+
+  it('takes ten files at most and says so; typing or Escape leaves it', async () => {
+    render(<Controlled />)
+    await send({ type: 'drop', paths: Array.from({ length: 12 }, (_, i) => `C:\\f${i}.pdf`) })
+    expect(b.findDropped.mock.calls[0][0]).toHaveLength(10)
+    expect(await screen.findByText(/f11\.pdf/)).toBeTruthy()
+    typeInto('notes')
+    expect(screen.queryByRole('button', { name: 'Back to search' })).toBeNull()
+    await send({ type: 'drop', paths: ['C:\\a.pdf'] })
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Back to search' }), { key: 'Escape' })
+    expect(screen.queryByRole('button', { name: 'Back to search' })).toBeNull()
   })
 })
