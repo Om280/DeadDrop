@@ -57,7 +57,8 @@
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::backdrop {
     --shift: 0px !important;
     --shift-x: 0px !important;
     animation-duration: 120ms !important;

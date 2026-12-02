@@ -74,7 +74,9 @@
 .nav-item svg {
   flex: none;
   color: var(--ash);
-  transition: color var(--dur-1) var(--ease-out);
+  transition:
+    color var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
 }
 .nav-item:hover,
 .nav-item.is-active,

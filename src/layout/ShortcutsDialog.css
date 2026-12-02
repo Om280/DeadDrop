@@ -10,8 +10,40 @@
 .shortcuts::backdrop {
   background: var(--scrim);
 }
+/* Open and close are one transition, so either can be reversed midway. close() still applies at once (focus,
+   input); only the picture of the dialog stays for the exit. */
+.shortcuts,
+.shortcuts::backdrop {
+  opacity: 0;
+  transition:
+    opacity var(--dur-exit) var(--ease-out),
+    transform var(--dur-exit) var(--ease-out),
+    overlay var(--dur-exit) allow-discrete,
+    display var(--dur-exit) allow-discrete;
+}
+.shortcuts {
+  transform: translateY(var(--shift));
+}
+.shortcuts:not([open]),
+.shortcuts:not([open])::backdrop {
+  pointer-events: none;
+}
+.shortcuts[open],
+.shortcuts[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--dur-2);
+}
 .shortcuts[open] {
-  animation: rise-in var(--dur-2) var(--ease-out);
+  transform: none;
+}
+@starting-style {
+  .shortcuts[open],
+  .shortcuts[open]::backdrop {
+    opacity: 0;
+  }
+  .shortcuts[open] {
+    transform: translateY(var(--shift));
+  }
 }
 .shortcuts-head {
   display: flex;

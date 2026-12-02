@@ -6,14 +6,14 @@ import { FileTypeLabel } from '../../components/editorial'
 import { Button, Kbd, Progress } from '../../components/ui'
 import { formatBytes, formatCount, formatDate, splitPath } from '../../lib/format'
 import { useNow } from '../../lib/useNow'
-import { enter, glide, leave, type Box } from '../../styles/motion'
+import { DUR, enter, glide, leave, useLeave, type Box } from '../../styles/motion'
 import { useFolders } from '../library/folders'
 import { addFolderFlow } from '../library/useAddFolder'
 import { Highlighted } from '../search/Results'
 import { FOCUS_SEARCH_EVENT } from '../search/SearchField'
 import { usePreviewLayout } from '../search/usePreviewLayout'
 import { FileDetail } from './FileDetail'
-import { combine, type Lead, copyPath, DATE_PRESETS, dateFilter, FAMILY_NAME, filterLabel, openBlocker, openPath, reasonLine, relativeDir, revealPath, withManual, type DatePreset } from './fileSearch'
+import { combine, type Lead, copyPath, DATE_PRESETS, dateFilter, FAMILY_NAME, filterLabel, hasThumbnail, openBlocker, openPath, reasonLine, relativeDir, revealPath, withManual, type DatePreset } from './fileSearch'
 import { Thumbnail } from './Thumbnail'
 import { useCopied } from './useCopied'
 import './FilesSearch.css'
@@ -152,8 +152,6 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const items = useMemo(() => (dropped ? close : [...strong, ...weak, ...likely]), [dropped, close, strong, weak, likely])
   // With nothing else listed, "no match" waits for the pictures, however long the model takes to start.
   const picturesPending = pictures === null && related !== null
-  // Also a picture result, though listed higher up: it shows its thumbnail there.
-  const shownAsPicture = useMemo(() => new Set((pictures ?? []).map((f) => f.documentId)), [pictures])
   const index = items.findIndex((f) => f.documentId === selectedId)
   const current = items[index] ?? null
   const selected = viewing && viewing.from === current?.documentId ? viewing.file : current
@@ -262,13 +260,15 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     }
   }
 
-  // Motion only, after the change is on screen: rows that were not listed before fade in, filters slide to their
+  // Motion only, after the change is on screen: rows and group headings that were not listed before fade in, filters slide to their
   // new places and a removed one fades out where it stood.
   const shown = useRef(new Set<string>())
   useLayoutEffect(() => {
-    const rows = [...(listRef.current?.querySelectorAll('.fs-row') ?? [])]
-    enter(rows.filter((r) => !shown.current.has(r.id)))
-    shown.current = new Set(rows.map((r) => r.id))
+    const els = [...(listRef.current?.querySelectorAll('.fs-head, .fs-row') ?? [])]
+    const id = (e: Element) => e.id || (e.querySelector('[id]')?.id ?? '') // a heading is known by its name's id
+    const added = els.filter((e) => !shown.current.has(id(e)))
+    for (const kind of ['fs-head', 'fs-row']) enter(added.filter((e) => e.classList.contains(kind))) // apart: a heading takes no row's turn
+    shown.current = new Set(els.map(id))
   }, [items])
   const placed = useRef(new Map<string, { node: HTMLElement; at: Box }>())
   useLayoutEffect(() => {
@@ -290,6 +290,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     setViewing(null)
   }, [setViewing])
   const words = useMemo(() => (dropped ? [] : (ok?.text ?? '').split(/\s+/).filter((w) => w.length > 1)), [ok, dropped])
+  const searching = !dropped && !!ok?.text.trim()
   const row = (f: FileResult) => (
     <FileRow
       key={f.documentId}
@@ -299,7 +300,9 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       date={formatDate(f.modifiedAt, now)}
       selected={f.documentId === selectedId}
       onSelect={select}
-      picture={shownAsPicture.has(f.documentId)}
+      // Searched by words, a picture may yet match by what it shows: its thumbnail has its room from the start,
+      // so a late answer never pushes the rows below.
+      picture={searching && hasThumbnail(f)}
     />
   )
   const group = (id: 'recent' | 'weak' | 'likely' | 'close', label: string, list: FileResult[]) => (
@@ -476,12 +479,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       style={{ '--preview-w': `${layout.width}px` } as React.CSSProperties}
       onKeyDown={onRootKeyDown}
     >
-      {over && (
-        <div className="fs-drop" aria-hidden="true">
-          <p>Drop to find files like these</p>
-          <span>Nothing is added to your library.</span>
-        </div>
-      )}
+      {over && <DropHint />}
       <div className="ws-list-pane">
         <header className="ws-band">
           {(!response || waiting) && <Progress label={waiting ? headline.replace('…', '') : 'Searching'} />}
@@ -608,6 +606,17 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
           back={selected === current ? undefined : { name: current.name, go: () => setViewing(null) }}
         />
       )}
+    </div>
+  )
+}
+
+/** Covers the pane while files are dragged over it. */
+function DropHint() {
+  const ref = useLeave<HTMLDivElement>('none', DUR.base, true)
+  return (
+    <div ref={ref} className="fs-drop" aria-hidden="true">
+      <p>Drop to find files like these</p>
+      <span>Nothing is added to your library.</span>
     </div>
   )
 }

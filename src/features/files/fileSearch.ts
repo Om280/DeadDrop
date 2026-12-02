@@ -130,6 +130,8 @@ export const copyPath = (path: string) =>
     toast({ tone: 'ok', title: 'Path copied' })
   })
 
+/** What the core can draw a thumbnail of (IMAGE_EXTS in core/src/ocr/image.ts). */
+export const hasThumbnail = (f: FileResult) => ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'avif'].includes(f.ext)
 /** Formats the core can draw. Others simply have no picture here. */
 export const hasPreview = (f: FileResult) => ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'pdf'].includes(f.ext)
 

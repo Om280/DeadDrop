@@ -85,6 +85,9 @@
   color: var(--color-text-3);
   animation: fade-in var(--dur-1) var(--ease-out);
 }
+.sf-clear svg {
+  transition: transform var(--dur-1) var(--ease-out);
+}
 .sf-clear:active svg {
   transform: scale(0.9);
 }

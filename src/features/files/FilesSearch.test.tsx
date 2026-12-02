@@ -663,21 +663,31 @@ describe('pictures', () => {
   }
 
   it('lists meaning and picture guesses as one list, each saying how it was found', async () => {
-    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('fast.pdf')], [], p.query))
-    b.searchFilesByMeaning.mockResolvedValue([file('cousin.pdf', { reasons: ['semantic'], confidence: 'weak' })])
-    b.findPictures.mockResolvedValue([pic('fast.pdf'), pic('barn.jpg'), pic('cousin.pdf')])
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('fast.jpg', { ext: 'jpg', family: 'image' })], [], p.query))
+    b.searchFilesByMeaning.mockResolvedValue([file('cousin.jpg', { ext: 'jpg', family: 'image', reasons: ['semantic'], confidence: 'weak' })])
+    b.findPictures.mockResolvedValue([pic('fast.jpg'), pic('barn.jpg'), pic('cousin.jpg')])
     render(<Controlled />)
     typeInto('meadow')
     const group = await screen.findByRole('group', { name: 'Also likely' }, { timeout: 2000 })
     const rows = within(group).getAllByRole('option')
-    expect(rows).toHaveLength(2) // fast.pdf is already listed above; cousin.pdf is one row though found both ways
-    expect(rows[0].textContent).toContain('cousin.pdf')
+    expect(rows).toHaveLength(2) // fast.jpg is already listed above; cousin.jpg is one row though found both ways
+    expect(rows[0].textContent).toContain('cousin.jpg')
     expect(rows[0].textContent).toContain('Similar in meaningMatched by what it shows') // two reasons, drawn apart
     expect(rows[1].textContent).toContain('barn.jpg')
     expect(b.findPictures).toHaveBeenCalledWith({ query: 'meadow', filters: [], literal: [] })
     expect(screen.getByRole('status').textContent).toBe('One file · 2 also likely')
     await waitFor(() => expect(b.thumbnail).toHaveBeenCalledWith('barn.jpg'))
     await waitFor(() => expect(b.thumbnail).toHaveBeenCalledTimes(3)) // pictures listed higher up show one too
+  })
+
+  it('gives a listed picture its thumbnail room before the picture search answers', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('barn.jpg', { ext: 'jpg', family: 'image' }), file('barn.pdf')], [], p.query))
+    b.findPictures.mockReturnValue(new Promise(() => {}))
+    render(<Controlled />)
+    typeInto('barn')
+    const list = await screen.findByRole('listbox', { name: 'Files' }, { timeout: 2000 })
+    const rows = within(list).getAllByRole('option')
+    expect(rows.map((r) => !!r.querySelector('.fs-thumb'))).toEqual([true, false])
   })
 
   it('puts guesses that arrive late below the rows already listed, however sure they are', async () => {

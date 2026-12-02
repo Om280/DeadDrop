@@ -126,6 +126,9 @@
   border-radius: var(--r-pill);
   color: var(--ink-2);
 }
+.fs-token button svg {
+  transition: transform var(--dur-1) var(--ease-out);
+}
 .fs-token button:hover {
   background: var(--sunken);
   color: var(--ink);
@@ -596,6 +599,13 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  animation: fade-in var(--dur-1) var(--ease-out);
+}
+/* A picture with words read in it: the words go under the thumbnail, not on it. */
+.fs-thumb + .fs-snippet {
+  grid-area: auto;
+  grid-column: 2;
+  grid-row: -1; /* after the last named row, also when a row above is empty */
 }
 .fs-similar .fs-thumb {
   margin-top: var(--space-3);
@@ -824,6 +834,7 @@
   padding: var(--space-4) var(--margin) var(--space-4) calc(var(--margin) + var(--edge));
   font: var(--t-small);
   color: var(--ash);
+  animation: fade-in var(--dur-2) var(--ease-out);
 }
 .fs-dropped ul {
   list-style: none;
@@ -847,6 +858,7 @@
   outline: 2px dashed var(--signal);
   outline-offset: -2px;
   pointer-events: none;
+  animation: fade-in var(--dur-2) var(--ease-out);
 }
 .fs-drop p {
   margin: 0;

@@ -23,7 +23,7 @@ export function Toaster() {
 }
 
 function ToastItem({ t }: { t: Toast }) {
-  const ref = useLeave<HTMLLIElement>('translateY(6px)', DUR.base)
+  const ref = useLeave<HTMLLIElement>('translateY(6px)', DUR.slow)
   return (
     <li ref={ref} className={`toast toast-${t.tone}`}>
       {t.tone === 'ok' ? <Check className="toast-mark" aria-hidden="true" /> : <TriangleAlert className="toast-mark" aria-hidden="true" />}
