@@ -30,7 +30,7 @@ export function Pane({
   className?: string
   children: ReactNode
 }) {
-  const ref = useLeave<HTMLElement>('translateX(16px)', DUR.base, true)
+  const ref = useLeave<HTMLElement>('translateX(16px)', DUR.slow, true) // it came in over DUR.slow
   return (
     <aside ref={ref} className={`preview ${className}`} aria-label={label}>
       <header className="preview-head">

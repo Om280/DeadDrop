@@ -215,16 +215,16 @@ describe('Files mode', () => {
     render(<Controlled />)
     typeInto('budget')
     await screen.findByText('fast.pdf')
-    expect(screen.queryByText('Related by meaning')).toBeNull()
+    expect(screen.queryByText('Also likely')).toBeNull()
     await waitFor(() => expect(resolveMeaning).toBeTypeOf('function'), { timeout: 2000 })
     expect(screen.getByText('fast.pdf')).toBeTruthy()
     await act(async () => resolveMeaning([file('fast.pdf'), file('cousin.pdf', { reasons: ['semantic'], confidence: 'weak' })]))
-    expect(await screen.findByText('Related by meaning')).toBeTruthy()
+    expect(await screen.findByText('Also likely')).toBeTruthy()
     expect(screen.getByText('cousin.pdf')).toBeTruthy()
     expect(screen.getAllByText('fast.pdf')).toHaveLength(1)
-    expect(screen.queryByText('Similar in meaning')).toBeNull() // the group heading says it
+    expect(screen.getByText('Similar in meaning')).toBeTruthy() // the list mixes kinds, so the row says which
     expect(screen.getAllByRole('status')).toHaveLength(1)
-    expect(screen.getByRole('status').textContent).toBe('One file · One related by meaning')
+    expect(screen.getByRole('status').textContent).toBe('One file · One also likely')
   })
 
   it('lists files found only by meaning instead of saying nothing matches', async () => {
@@ -238,8 +238,8 @@ describe('Files mode', () => {
     expect(screen.getByRole('status').textContent).toBe('')
     await waitFor(() => expect(resolveMeaning).toBeTypeOf('function'), { timeout: 2000 })
     await act(async () => resolveMeaning([file('pn-junction.md', { reasons: ['semantic'] })]))
-    expect(within(screen.getByRole('group', { name: 'Related by meaning' })).getByText('pn-junction.md')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('No exact matches · One related by meaning')
+    expect(within(screen.getByRole('group', { name: 'Also likely' })).getByText('pn-junction.md')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('No exact matches · One also likely')
   })
 
   it('says nothing matches once the meaning search finds nothing too', async () => {
@@ -662,23 +662,44 @@ describe('pictures', () => {
     typeInto(query)
   }
 
-  it('asks at the same moment as the meaning search, and lists new pictures after related files', async () => {
-    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('fast.pdf')], [], p.query))
-    b.searchFilesByMeaning.mockResolvedValue([file('cousin.pdf', { reasons: ['semantic'], confidence: 'weak' })])
-    b.findPictures.mockResolvedValue([pic('fast.pdf'), pic('barn.jpg'), pic('cousin.pdf')])
+  it('lists meaning and picture guesses as one list, each saying how it was found', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('fast.jpg', { ext: 'jpg', family: 'image' })], [], p.query))
+    b.searchFilesByMeaning.mockResolvedValue([file('cousin.jpg', { ext: 'jpg', family: 'image', reasons: ['semantic'], confidence: 'weak' })])
+    b.findPictures.mockResolvedValue([pic('fast.jpg'), pic('barn.jpg'), pic('cousin.jpg')])
     render(<Controlled />)
     typeInto('meadow')
-    const group = await screen.findByRole('group', { name: 'Pictures' }, { timeout: 2000 })
-    expect(within(group).getAllByRole('option')).toHaveLength(1) // the others are already listed above
-    expect(within(group).getByText('barn.jpg')).toBeTruthy()
-    expect(screen.getByText('Look like your words')).toBeTruthy()
-    expect(screen.queryByText('Matched by what it shows')).toBeNull() // the heading says it
-    const text = screen.getByRole('listbox').textContent!
-    expect(text.indexOf('Related by meaning')).toBeLessThan(text.indexOf('Pictures'))
+    const group = await screen.findByRole('group', { name: 'Also likely' }, { timeout: 2000 })
+    const rows = within(group).getAllByRole('option')
+    expect(rows).toHaveLength(2) // fast.jpg is already listed above; cousin.jpg is one row though found both ways
+    expect(rows[0].textContent).toContain('cousin.jpg')
+    expect(rows[0].textContent).toContain('Similar in meaningMatched by what it shows') // two reasons, drawn apart
+    expect(rows[1].textContent).toContain('barn.jpg')
     expect(b.findPictures).toHaveBeenCalledWith({ query: 'meadow', filters: [], literal: [] })
-    expect(screen.getByRole('status').textContent).toBe('One file · One related · One picture')
+    expect(screen.getByRole('status').textContent).toBe('One file · 2 also likely')
     await waitFor(() => expect(b.thumbnail).toHaveBeenCalledWith('barn.jpg'))
     await waitFor(() => expect(b.thumbnail).toHaveBeenCalledTimes(3)) // pictures listed higher up show one too
+  })
+
+  it('gives a listed picture its thumbnail room before the picture search answers', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('barn.jpg', { ext: 'jpg', family: 'image' }), file('barn.pdf')], [], p.query))
+    b.findPictures.mockReturnValue(new Promise(() => {}))
+    render(<Controlled />)
+    typeInto('barn')
+    const list = await screen.findByRole('listbox', { name: 'Files' }, { timeout: 2000 })
+    const rows = within(list).getAllByRole('option')
+    expect(rows.map((r) => !!r.querySelector('.fs-thumb'))).toEqual([true, false])
+  })
+
+  it('puts guesses that arrive late below the rows already listed, however sure they are', async () => {
+    let resolveMeaning!: (r: FileResult[]) => void
+    b.searchFilesByMeaning.mockImplementation(() => new Promise<FileResult[]>((r) => (resolveMeaning = r)))
+    b.findPictures.mockResolvedValue([pic('weak.jpg')])
+    await search()
+    fireEvent.click(await screen.findByRole('option', { name: /weak\.jpg/ }, { timeout: 2000 }))
+    await act(async () => resolveMeaning([file('sure.pdf', { reasons: ['semantic'], confidence: 'strong' })]))
+    const rows = within(screen.getByRole('group', { name: 'Also likely' })).getAllByRole('option')
+    expect(rows.map((r) => r.id)).toEqual(['file-weak.jpg', 'file-sure.pdf'])
+    expect(rows[0].getAttribute('aria-selected')).toBe('true')
   })
 
   it('does not wait for pictures to show related files, nor for related files to show pictures', async () => {
@@ -689,7 +710,7 @@ describe('pictures', () => {
     render(<Controlled />)
     typeInto('meadow')
     await screen.findByText('cousin.pdf', undefined, { timeout: 2000 })
-    expect(screen.queryByText('Pictures')).toBeNull()
+    expect(screen.queryByText('barn.jpg')).toBeNull()
     await act(async () => resolvePictures([pic('barn.jpg')]))
     expect(screen.getByText('barn.jpg')).toBeTruthy()
     expect(screen.getByText('cousin.pdf')).toBeTruthy()
@@ -712,7 +733,7 @@ describe('pictures', () => {
     b.findPictures.mockImplementation(() => new Promise<FileResult[]>(() => {}))
     await search('zzz')
     await screen.findByText('cousin.pdf', undefined, { timeout: 2000 })
-    expect(screen.getByRole('status').textContent).toBe('No exact matches · One related by meaning')
+    expect(screen.getByRole('status').textContent).toBe('No exact matches · One also likely')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('No exact matches')
   })
 
@@ -729,21 +750,21 @@ describe('pictures', () => {
   it('lists pictures alone instead of saying nothing matches', async () => {
     b.findPictures.mockResolvedValue([pic('a.jpg'), pic('b.jpg')])
     await search()
-    expect(await screen.findByRole('group', { name: 'Pictures' }, { timeout: 2000 })).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toBe('No exact matches · 2 pictures')
+    expect(await screen.findByRole('group', { name: 'Also likely' }, { timeout: 2000 })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('No exact matches · 2 also likely')
   })
 
   it('shows what looks like the words as the reason in the detail, not as proof', async () => {
     b.findPictures.mockResolvedValue([pic('a.jpg')])
     await search()
     fireEvent.click(await screen.findByRole('option', { name: /a\.jpg/ }, { timeout: 2000 }))
-    expect(screen.getByText('Matched by what it shows')).toBeTruthy()
+    expect(screen.getAllByText('Matched by what it shows')).toHaveLength(2) // the row and the detail
   })
 
   it('arrow keys move through pictures like any other row', async () => {
     b.findPictures.mockResolvedValue([pic('a.jpg'), pic('b.jpg')])
     await search()
-    await screen.findByRole('group', { name: 'Pictures' }, { timeout: 2000 })
+    await screen.findByRole('group', { name: 'Also likely' }, { timeout: 2000 })
     fireEvent.keyDown(screen.getByLabelText('Search your files'), { key: 'ArrowDown' })
     expect(screen.getByRole('option', { name: /a\.jpg/ }).getAttribute('aria-selected')).toBe('true')
     fireEvent.keyDown(screen.getByRole('listbox'), { key: 'ArrowDown' })
@@ -828,12 +849,13 @@ describe('searching with a file', () => {
     expect(screen.queryByText('Drop to find files like these')).toBeNull()
     expect(b.findDropped).toHaveBeenCalledExactlyOnceWith(['C:\\x\\essay.docx'])
     expect(await screen.findByRole('heading', { level: 1, name: 'Like essay.docx' })).toBeTruthy()
-    expect(screen.getByRole('group', { name: 'Close in content' }).textContent).toContain('their closest passage')
-    expect(screen.getByRole('group', { name: 'Pictures like it' }).textContent).toContain('like.png')
+    const near = screen.getByRole('group', { name: 'Close to what you chose' }).textContent
+    expect(near).toContain('their closest passage')
+    expect(near).toContain('like.png')
     expect(screen.getByText(/does not mean one supports the other.*not added to your library/)).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe('Like essay.docx · 2 found')
     fireEvent.click(screen.getByRole('button', { name: 'Back to search' }))
-    expect(screen.queryByRole('group', { name: 'Close in content' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Close to what you chose' })).toBeNull()
     expect(document.activeElement).toBe(screen.getByLabelText('Search your files'))
     expect(b.cancelDropped).not.toHaveBeenCalled() // nothing was still running
   })
@@ -848,7 +870,7 @@ describe('searching with a file', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(b.cancelDropped).toHaveBeenCalledTimes(1)
     await act(async () => late(answer()))
-    expect(screen.queryByRole('group', { name: 'Close in content' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Close to what you chose' })).toBeNull()
   })
 
   it('says why a file could not be used or is already here, and that nothing was close', async () => {
