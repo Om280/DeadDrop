@@ -153,3 +153,30 @@ export function around(page: { width: number; height: number }, quad: number[]):
   const inside = (v: number, max: number) => Math.max(0, Math.min(v, max))
   return { x: inside(left + lineW / 2 - w / 2, page.width - w), y: inside(top + lineH / 2 - h / 2, page.height - h), w, h }
 }
+
+/** Which list was on screen first: what it showed keeps its place, and the other's results go after it. */
+export type Lead = 'both' | 'related' | 'pictures'
+
+/**
+ * One list from two searches whose scores cannot be compared (different models). Each model's own confidence comes
+ * first, then they alternate by position: best of each, then the next of each. A file found both ways is one row.
+ */
+export function combine(related: FileResult[], pictures: FileResult[], lead: Lead): FileResult[] {
+  const both = new Map<string, FileResult>()
+  for (const f of [...related, ...pictures]) {
+    const had = both.get(f.documentId)
+    both.set(f.documentId, had ? { ...had, reasons: [...new Set([...had.reasons, ...f.reasons])], confidence: had.confidence === 'strong' || f.confidence === 'strong' ? 'strong' : 'weak' } : f)
+  }
+  const order = (lists: FileResult[][]) => {
+    const at = new Map<string, number>() // best position in either list
+    for (const list of lists) list.forEach((f, i) => at.set(f.documentId, Math.min(at.get(f.documentId) ?? i, i)))
+    const rank = (id: string) => (both.get(id)!.confidence === 'strong' ? 0 : 1e6) + at.get(id)!
+    return [...at.keys()].sort((a, b) => rank(a) - rank(b)) // stable: at the same place, the first list goes first
+  }
+  if (lead === 'both') return order([related, pictures]).map((id) => both.get(id)!)
+  const [first, then] = lead === 'related' ? [related, pictures] : [pictures, related]
+  // What was shown first keeps the order it had on screen, whatever it is found to be as well.
+  const shown = [...first].sort((a, b) => Number(b.confidence === 'strong') - Number(a.confidence === 'strong')).map((f) => f.documentId)
+  const rest = order([then]).filter((id) => !shown.includes(id))
+  return [...shown, ...rest].map((id) => both.get(id)!)
+}

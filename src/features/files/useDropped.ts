@@ -68,6 +68,5 @@ export function useDropped(onStart: () => void) {
 /** Results as list rows; a text match shows the passage that is closest. */
 export function droppedRows(r: DroppedResult): { files: FileResult[]; pictures: FileResult[] } {
   const files = r.files.map(({ file, pairs }) => ({ ...file, ...(pairs[0] ? { snippet: { text: pairs[0].target.text, highlights: [] as [number, number][], page: pairs[0].target.page } } : {}) }))
-  const listed = new Set(files.map((f) => f.documentId))
-  return { files, pictures: r.pictures.filter((f) => !listed.has(f.documentId)) }
+  return { files, pictures: r.pictures }
 }
