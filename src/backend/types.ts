@@ -52,7 +52,7 @@ export type FileFilter =
   /** An absolute path, or a folder name matched anywhere in the path. */
   | { kind: 'folder'; value: string; source?: string }
 
-export type FileReason = 'name-exact' | 'name-prefix' | 'name' | 'name-fuzzy' | 'phrase' | 'content' | 'content-some' | 'path' | 'semantic'
+export type FileReason = 'name-exact' | 'name-prefix' | 'name' | 'name-fuzzy' | 'phrase' | 'content' | 'content-some' | 'path' | 'semantic' | 'visual'
 
 export interface FileResult {
   documentId: string
@@ -154,6 +154,8 @@ export interface CoreStatus {
   model: { state: 'missing' | 'downloading' | 'loading' | 'ready' | 'error'; progress?: number; error?: string; id: string; approxMB: number }
   /** Text recognition for images and scans. */
   ocr?: { state: 'missing' | 'downloading' | 'loading' | 'ready' | 'error'; progress?: number; error?: string; id: string; approxMB: number; pending: number; current: string }
+  /** Picture search: finds images by what they show and by looking alike. */
+  visual?: { state: 'missing' | 'downloading' | 'loading' | 'ready' | 'error'; progress?: number; error?: string; id: string; approxMB: number; pending: number; current: string }
   counts: { documents: number; indexed: number; skipped: number; errors: number; chunks: number; embedded: number }
   issues: { path: string; error: string }[]
 }

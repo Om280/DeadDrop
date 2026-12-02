@@ -163,3 +163,22 @@ export async function searchFilesByMeaning(params: FileSearchParams): Promise<Fi
     return []
   }
 }
+
+/** Pictures that look like the words, already cut and ranked. Empty when visual search is not installed or fails. */
+export async function findPictures(params: FileSearchParams): Promise<FileResult[]> {
+  try {
+    return await call<FileResult[]>('files.pictures', { ...params })
+  } catch {
+    return []
+  }
+}
+
+/** Pictures that look like this one. Throws when the search fails. */
+export function findLookalikes(uid: string): Promise<SimilarFilesResult> {
+  return call<SimilarFilesResult>('files.lookalikes', { uid })
+}
+
+/** A small JPEG of an image file, for lists. Throws for other kinds of file. */
+export function thumbnail(uid: string): Promise<SourceImage> {
+  return call<SourceImage>('files.thumb', { uid })
+}

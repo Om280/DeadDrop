@@ -137,6 +137,7 @@ export function FileDetail({ file, query, onClose, onView, back }: { file: FileR
           </dl>
         </section>
         {file.content === 'indexed' && <SimilarFiles file={file} onView={view} found={found} />}
+        {file.family === 'image' && <SimilarFiles file={file} onView={view} found={found} kind="pictures" />}
       </div>
     </Pane>
   )

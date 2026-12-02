@@ -10,6 +10,9 @@ const b = vi.hoisted(() => ({
   searchFiles: vi.fn(),
   searchFilesByMeaning: vi.fn(),
   findSimilarFiles: vi.fn(),
+  findPictures: vi.fn(),
+  findLookalikes: vi.fn(),
+  thumbnail: vi.fn(),
   sourcePreview: vi.fn(),
   search: vi.fn(),
   openFile: vi.fn(async () => {}),
@@ -23,6 +26,9 @@ vi.mock('../../backend', () => ({
   searchFiles: b.searchFiles,
   searchFilesByMeaning: b.searchFilesByMeaning,
   findSimilarFiles: b.findSimilarFiles,
+  findPictures: b.findPictures,
+  findLookalikes: b.findLookalikes,
+  thumbnail: b.thumbnail,
   findRegions: async () => [],
   sourcePreview: b.sourcePreview,
   search: b.search,
@@ -75,6 +81,9 @@ beforeEach(async () => {
   b.searchFilesByMeaning.mockReset().mockResolvedValue([])
   b.search.mockReset().mockResolvedValue({ status: 'ok', results: [], tookMs: 1 })
   b.findSimilarFiles.mockReset()
+  b.findPictures.mockReset().mockResolvedValue([])
+  b.findLookalikes.mockReset()
+  b.thumbnail.mockReset().mockResolvedValue({ data: 'AAAA', width: 120, height: 80, scale: 0.1 })
   b.sourcePreview.mockReset().mockRejectedValue(new Error('none'))
   b.openFile.mockClear()
   b.revealInFolder.mockClear()
@@ -631,5 +640,151 @@ describe('similar files', () => {
     cleanup()
     await open({ content: 'listed' })
     expect(screen.queryByRole('button', { name: 'Find similar files' })).toBeNull()
+  })
+})
+
+describe('pictures', () => {
+  const pic = (name: string, o: Partial<FileResult> = {}) => file(name, { ext: 'jpg', family: 'image', reasons: ['visual'], confidence: 'weak', content: 'listed', ...o })
+  const search = async (query = 'red barn') => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([], [], p.query))
+    render(<Controlled />)
+    typeInto(query)
+  }
+
+  it('asks at the same moment as the meaning search, and lists new pictures after related files', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('fast.pdf')], [], p.query))
+    b.searchFilesByMeaning.mockResolvedValue([file('cousin.pdf', { reasons: ['semantic'], confidence: 'weak' })])
+    b.findPictures.mockResolvedValue([pic('fast.pdf'), pic('barn.jpg'), pic('cousin.pdf')])
+    render(<Controlled />)
+    typeInto('meadow')
+    const group = await screen.findByRole('group', { name: 'Pictures' }, { timeout: 2000 })
+    expect(within(group).getAllByRole('option')).toHaveLength(1) // the others are already listed above
+    expect(within(group).getByText('barn.jpg')).toBeTruthy()
+    expect(screen.getByText('Look like your words')).toBeTruthy()
+    expect(screen.queryByText('Looks like your words')).toBeNull() // the heading says it
+    const text = screen.getByRole('listbox').textContent!
+    expect(text.indexOf('Related by meaning')).toBeLessThan(text.indexOf('Pictures'))
+    expect(b.findPictures).toHaveBeenCalledWith({ query: 'meadow', filters: [], literal: [] })
+    expect(screen.getByRole('status').textContent).toBe('One file · One related · One picture')
+    await waitFor(() => expect(b.thumbnail).toHaveBeenCalledWith('barn.jpg'))
+    expect(b.thumbnail).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not wait for pictures to show related files, nor for related files to show pictures', async () => {
+    let resolvePictures!: (r: FileResult[]) => void
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([file('fast.pdf')], [], p.query))
+    b.searchFilesByMeaning.mockResolvedValue([file('cousin.pdf', { reasons: ['semantic'] })])
+    b.findPictures.mockImplementation(() => new Promise<FileResult[]>((r) => (resolvePictures = r)))
+    render(<Controlled />)
+    typeInto('meadow')
+    await screen.findByText('cousin.pdf', undefined, { timeout: 2000 })
+    expect(screen.queryByText('Pictures')).toBeNull()
+    await act(async () => resolvePictures([pic('barn.jpg')]))
+    expect(screen.getByText('barn.jpg')).toBeTruthy()
+    expect(screen.getByText('cousin.pdf')).toBeTruthy()
+  })
+
+  it('with nothing else listed, says nothing matches only once the pictures have answered', async () => {
+    let answer!: (p: FileResult[]) => void
+    b.findPictures.mockImplementation(() => new Promise<FileResult[]>((r) => (answer = r)))
+    await search('zzz')
+    expect(await screen.findByText('Looking at pictures…', undefined, { timeout: 2000 })).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 900)) // a cold model takes seconds: no false "no match" meanwhile
+    expect(screen.queryByText('No files match “zzz”')).toBeNull()
+    await act(async () => answer([]))
+    expect(screen.getByText('No files match “zzz”')).toBeTruthy()
+  })
+
+  it('never lists the previous query’s pictures under new words, while its own are still pending', async () => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([], [], p.query))
+    b.findPictures.mockImplementation(async (p: FileSearchParams) => (p.query === 'beach' ? [pic('barn.jpg')] : new Promise<FileResult[]>(() => {})))
+    render(<Controlled />)
+    typeInto('beach')
+    await screen.findByText('barn.jpg', undefined, { timeout: 3000 })
+    typeInto('zzz')
+    await waitFor(() => expect(screen.queryByText('barn.jpg')).toBeNull(), { timeout: 3000 })
+  })
+
+  it('lists pictures alone instead of saying nothing matches', async () => {
+    b.findPictures.mockResolvedValue([pic('a.jpg'), pic('b.jpg')])
+    await search()
+    expect(await screen.findByRole('group', { name: 'Pictures' }, { timeout: 2000 })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('No exact matches · 2 pictures')
+  })
+
+  it('shows what looks like the words as the reason in the detail, not as proof', async () => {
+    b.findPictures.mockResolvedValue([pic('a.jpg')])
+    await search()
+    fireEvent.click(await screen.findByRole('option', { name: /a\.jpg/ }, { timeout: 2000 }))
+    expect(screen.getByText('Looks like your words')).toBeTruthy()
+  })
+
+  it('arrow keys move through pictures like any other row', async () => {
+    b.findPictures.mockResolvedValue([pic('a.jpg'), pic('b.jpg')])
+    await search()
+    await screen.findByRole('group', { name: 'Pictures' }, { timeout: 2000 })
+    fireEvent.keyDown(screen.getByLabelText('Search your files'), { key: 'ArrowDown' })
+    expect(screen.getByRole('option', { name: /a\.jpg/ }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'ArrowDown' })
+    expect(screen.getByRole('option', { name: /b\.jpg/ }).getAttribute('aria-selected')).toBe('true')
+  })
+})
+
+describe('similar pictures', () => {
+  const open = async (o: Partial<FileResult> = {}) => {
+    b.searchFiles.mockResolvedValue(ok([file('shot.png', { ext: 'png', family: 'image', ...o })], [], 'shot'))
+    render(<Controlled />)
+    typeInto('shot')
+    fireEvent.click(await screen.findByRole('option', { name: /shot\.png/ }))
+  }
+  const press = () => fireEvent.click(screen.getByRole('button', { name: 'Find similar pictures' }))
+
+  it('is offered for any image, beside similar files when its text was read', async () => {
+    await open()
+    expect(screen.getByRole('heading', { name: 'Similar pictures' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Find similar files' })).toBeTruthy()
+    cleanup()
+    await open({ content: 'skipped' })
+    expect(screen.getByRole('button', { name: 'Find similar pictures' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Find similar files' })).toBeNull()
+    cleanup()
+    b.searchFiles.mockResolvedValue(ok([file('plain.pdf')], [], 'shot'))
+    render(<Controlled />)
+    typeInto('shot')
+    fireEvent.click(await screen.findByRole('option', { name: /plain\.pdf/ }))
+    expect(screen.queryByRole('button', { name: 'Find similar pictures' })).toBeNull()
+  })
+
+  it('lists them with a thumbnail, follows one and comes back without asking again', async () => {
+    b.findLookalikes.mockResolvedValue({ results: [{ file: file('twin.png', { ext: 'png', family: 'image', confidence: 'weak' }), explanation: '', pairs: [] }] })
+    await open()
+    expect(b.findLookalikes).not.toHaveBeenCalled()
+    press()
+    const twin = await screen.findByRole('button', { name: 'twin.png' })
+    expect(b.findLookalikes).toHaveBeenCalledWith('shot.png')
+    expect(screen.getByText('1 picture. Looking alike does not mean they show the same thing.')).toBeTruthy()
+    await waitFor(() => expect(b.thumbnail).toHaveBeenCalledWith('twin.png'))
+    fireEvent.click(twin)
+    fireEvent.click(screen.getByRole('button', { name: 'Back to shot.png' }))
+    expect(screen.getByText(/^1 picture\./)).toBeTruthy()
+    expect(b.findLookalikes).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [{ results: [], reason: 'no-model' }, 'Comparing pictures needs visual search. Install it in Settings.'],
+    [{ results: [], reason: 'no-text' }, 'This picture has not been looked at yet.'],
+    [{ results: [] }, 'No similar pictures found.'],
+  ])('explains an empty answer %#', async (answer, text) => {
+    b.findLookalikes.mockResolvedValue(answer)
+    await open()
+    press()
+    expect(await screen.findByText(text)).toBeTruthy()
+  })
+
+  it('reports a failure', async () => {
+    b.findLookalikes.mockRejectedValue(new Error('x'))
+    await open()
+    press()
+    expect(await screen.findByText('Similar pictures could not be searched.')).toBeTruthy()
   })
 })

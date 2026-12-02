@@ -115,9 +115,10 @@ function pixels(canvas: Canvas): Rgba {
   return { data: canvas.getContext('2d').getImageData(0, 0, width, height).data, width, height }
 }
 
-export async function decodeImage(path: string): Promise<Rgba> {
+/** fit: the size to scale to while painting, so that a large picture is not copied in full. */
+export async function decodeImage(path: string, fit: (width: number, height: number) => [number, number] = (w, h) => [w, h]): Promise<Rgba> {
   const image = await openImage(await readLimited(path))
-  return pixels(paint(image, image.width, image.height))
+  return pixels(paint(image, ...fit(image.width, image.height)))
 }
 
 export interface Pdf {

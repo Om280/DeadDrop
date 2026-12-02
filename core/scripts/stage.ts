@@ -18,7 +18,7 @@ const out = resolve(process.argv[2] ?? join(core, '..', 'src-tauri', 'core-bundl
 const PRUNE: RegExp[] = [
   /^onnxruntime-node\/bin\/napi-v\d+\/(linux|darwin)(\/|$)/, // other operating systems
   /^onnxruntime-node\/bin\/napi-v\d+\/win32\/arm64(\/|$)/, // other CPU architecture
-  /^onnxruntime-node\/bin\/napi-v\d+\/win32\/x64\/(DirectML|dxcompiler|dxil)\.dll$/, // GPU providers; DeadDrop runs on CPU
+  /^onnxruntime-node\/bin\/napi-v\d+\/win32\/x64\/DirectML\.dll$/, // unused GPU provider; dxcompiler and dxil serve WebGPU, which visual search uses
   /^@napi-rs\/canvas-(?!win32-x64-msvc)/, // image decoding for other platforms
   /^@node-llama-cpp\/(win-arm64|win-x64-cuda|win-x64-cuda-ext|linux-.*|mac-.*)(\/|$)/, // llama.cpp builds for other platforms and CUDA; Windows x64 ships CPU + Vulkan
   /^node-llama-cpp\/(llama|templates)(\/|$)/, // llama.cpp sources for building from source; never used (build: 'never')

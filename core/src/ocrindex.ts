@@ -97,8 +97,9 @@ const unchanged = async (d: Due) => {
 
 /** Stores what was read. Returns the passages added, or null when the document was replaced or removed meanwhile. */
 function save(db: Db, d: Due, key: string, r: OcrResult, o: { fresh: boolean; done: boolean }): number | null {
+  // Photos yield stray marks read as a letter or two; a page with so little is not text to search.
   const sections: Section[] = r.pages
-    .filter((p) => p.regions.length)
+    .filter((p) => (p.regions.map((x) => x.text).join('').match(/[\p{L}\p{N}]/gu)?.length ?? 0) >= 4)
     .map((p) => ({ text: p.regions.map((x) => x.text).join('\n'), source: 'ocr', ...(d.ext === 'pdf' ? { page: p.page } : {}) }))
   const chunks = chunkSections(sections)
   return tx(db, () => {

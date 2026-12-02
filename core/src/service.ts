@@ -8,13 +8,16 @@ import { BGE_SMALL, installModel, modelDir, verifyModel } from './model.ts'
 import { ExtractPool } from './pool.ts'
 import { Jobs, LlmManager, type EngineFactory } from './llm/manager.ts'
 import type { Evidence } from './llm/synthesize.ts'
-import { checkFileSearch, checkUids, relatedFiles, searchFiles, similarFiles } from './filesearch.ts'
+import { checkFileSearch, checkUids, lookalikes, picturesLike, relatedFiles, searchFiles, similarFiles } from './filesearch.ts'
 import { search, VectorIndex } from './search.ts'
 import type { Embedder, IndexState } from './types.ts'
 import { FolderWatcher } from './watcher.ts'
 import { OcrHost } from './ocr/host.ts'
 import { OCR_DET, OCR_ID, OCR_REC } from './ocr/manifest.ts'
 import { ocrPass, ocrPending, regionsOf } from './ocrindex.ts'
+import { VisualHost } from './visual/host.ts'
+import { VISUAL, VISUAL_ID } from './visual/manifest.ts'
+import { visualIndex, visualPass, visualPending, visualVector } from './visualindex.ts'
 
 export const VERSION = '0.1.0'
 
@@ -43,11 +46,22 @@ export class Core {
   /** Previews have their own process, so one never waits behind a page being read. */
   private previewHost: OcrHost
   private preview: AbortController | null = null
+  /** Thumbnails have theirs too: a page of them must not delay the picture being looked at. */
+  private thumbHost: OcrHost
+  private thumbs = new Map<string, ReturnType<OcrHost['render']>>()
   private ocrAbort: AbortController | null = null
   private ocrRunning: Promise<void> | null = null
   private ocrCurrent = ''
   /** More became due while a pass was running. */
   private ocrAgain = false
+  visual: ModelState = { state: 'missing' }
+  private visualHost: VisualHost
+  private visualVectors = visualIndex()
+  private visualAbort: AbortController | null = null
+  private visualRunning: Promise<void> | null = null
+  private visualCurrent = ''
+  private visualAgain = false
+  private describing: AbortController | null = null
   /** The user stopped indexing: changes on disk must not restart it, only they can. */
   private stopped = false
   private lastRun: Progress | null = null
@@ -57,7 +71,7 @@ export class Core {
   readonly llm: LlmManager
   readonly jobs: Jobs
 
-  constructor(dataDir: string, embedder?: Embedder, opts: { pool?: ExtractPool | null; engineFactory?: EngineFactory; gpuProbe?: () => Promise<{ gpu: null }>; ocrHost?: OcrHost } = {}) {
+  constructor(dataDir: string, embedder?: Embedder, opts: { pool?: ExtractPool | null; engineFactory?: EngineFactory; gpuProbe?: () => Promise<{ gpu: null }>; ocrHost?: OcrHost; visualHost?: VisualHost } = {}) {
     mkdirSync(dataDir, { recursive: true })
     this.dataDir = dataDir
     this.db = openDb(join(dataDir, 'deaddrop.db'))
@@ -65,7 +79,10 @@ export class Core {
     const ocrHost = () => opts.ocrHost ?? new OcrHost({ models: { det: modelDir(this.modelRoot, OCR_DET), rec: modelDir(this.modelRoot, OCR_REC) } })
     this.ocrHost = ocrHost()
     this.previewHost = ocrHost()
+    this.thumbHost = ocrHost()
     if (opts.ocrHost) this.ocr = { state: 'ready' }
+    this.visualHost = opts.visualHost ?? new VisualHost({ modelDir: modelDir(this.modelRoot, VISUAL) })
+    if (opts.visualHost) this.visual = { state: 'ready' }
     this.llm = new LlmManager(llmDir(dataDir), this.db, opts.engineFactory, opts.gpuProbe)
     this.jobs = new Jobs(this.llm, (q) => this.evidence(q))
     void this.llm.refresh()
@@ -140,6 +157,10 @@ export class Core {
     }
     if (!ocrPending(this.db, OCR_ID)) return
     this.ocrAgain = false
+    if (this.visualRunning) {
+      this.visualAgain = true
+      this.visualAbort?.abort() // never both at once: reading text first, looking resumes after it
+    }
     const abort = (this.ocrAbort = new AbortController())
     this.ocrRunning = ocrPass(this.db, this.ocrHost, OCR_ID, { signal: abort.signal, onDocument: (p) => (this.ocrCurrent = p) })
       .then((added) => {
@@ -153,6 +174,57 @@ export class Core {
         this.ocrAbort = null
         this.ocrCurrent = ''
         if (this.ocrAgain) this.startOcr()
+        this.startVisual()
+      })
+  }
+
+  /** Visual search is optional too: used when its verified model is installed. Never downloads. */
+  async loadVisualOffline(): Promise<void> {
+    if (this.visual.state === 'ready') return
+    this.visual = { state: (await verifyModel(this.modelRoot, VISUAL)).length ? 'missing' : 'ready' }
+  }
+
+  /** Downloads the pinned, checksummed model; only ever called from an explicit user action. */
+  async installVisual(): Promise<void> {
+    if (this.visual.state === 'downloading' || this.visual.state === 'ready') return
+    this.visual = { state: 'downloading', progress: 0 }
+    try {
+      await installModel(this.modelRoot, { manifest: VISUAL, onProgress: (pct) => (this.visual.progress = pct) })
+      this.visual = { state: 'ready' }
+      this.startVisual()
+    } catch (e) {
+      this.visual = { state: 'error', error: String((e as Error).message ?? e) }
+    }
+  }
+
+  /** Looks at pictures in the background, after recognition so the two never load the machine together. */
+  startVisual(): void {
+    if (this.visual.state !== 'ready' || this.stopped) return
+    if (this.visualRunning || this.ocrRunning) {
+      this.visualAgain = true
+      return
+    }
+    if (!visualPending(this.db, VISUAL_ID)) return
+    this.visualAgain = false
+    const abort = (this.visualAbort = new AbortController())
+    let seen = 0
+    const onDocument = (p: string) => {
+      this.visualCurrent = p
+      if (++seen % 25 === 0) this.visualVectors.version++ // a first pass takes hours: what is done is searchable
+    }
+    this.visualRunning = visualPass(this.db, this.visualHost, VISUAL_ID, { signal: abort.signal, onDocument })
+      .then(
+        () => {},
+        (e) => {
+          this.visual = { state: 'error', error: String((e as Error).message ?? e) }
+        },
+      )
+      .finally(() => {
+        this.visualRunning = null
+        this.visualAbort = null
+        this.visualCurrent = ''
+        this.visualVectors.version++
+        if (this.visualAgain) this.startVisual()
       })
   }
 
@@ -166,6 +238,7 @@ export class Core {
     if (!roots) {
       this.stopped = false
       if (this.ocr.state === 'error') void this.loadOcrOffline().then(() => this.startOcr()) // asking again is the retry
+      if (this.visual.state === 'error') void this.loadVisualOffline().then(() => this.startVisual())
     }
     if (this.abort) {
       if (!roots || this.rerun === 'all') this.rerun = 'all'
@@ -177,6 +250,7 @@ export class Core {
       .then((p) => {
         this.lastRun = p
         if (p.changed) this.vectors.version++ // a run that changed nothing must not cost a rebuild
+        if (p.changed) this.visualVectors.version++ // pictures removed or changed
       })
       .catch((e) => {
         this.vectors.version++
@@ -189,7 +263,10 @@ export class Core {
         const next = this.rerun
         this.rerun = null
         if (next) this.startIndex(next === 'all' ? undefined : [...next])
-        else this.startOcr()
+        else {
+          this.startOcr()
+          this.startVisual()
+        }
       })
   }
 
@@ -197,6 +274,7 @@ export class Core {
     this.rerun = null
     this.stopped = true
     this.ocrAbort?.abort()
+    this.visualAbort?.abort()
     this.abort?.abort()
   }
 
@@ -204,12 +282,14 @@ export class Core {
   async close(): Promise<void> {
     this.watcher?.close()
     this.similar?.abort()
+    this.describing?.abort()
     this.jobs.cancelAll()
     await this.llm.close().catch(() => {})
     this.cancelIndex()
     await this.running?.catch(() => {})
     await this.ocrRunning
-    await Promise.all([this.ocrHost.close(), this.previewHost.close()])
+    await this.visualRunning
+    await Promise.all([this.ocrHost.close(), this.previewHost.close(), this.thumbHost.close(), this.visualHost.close()])
     await this.pool?.close()
     this.db.close()
   }
@@ -231,6 +311,7 @@ export class Core {
       index: this.indexState(),
       model: { ...this.model, id: MODEL.id, revision: BGE_SMALL.revision, approxMB: MODEL.approxMB },
       ocr: { ...this.ocr, id: OCR_ID, approxMB: 31, pending: ocrPending(this.db, OCR_ID), current: this.ocrCurrent },
+      visual: { ...this.visual, id: VISUAL_ID, approxMB: 316, pending: visualPending(this.db, VISUAL_ID), current: this.visualCurrent },
       counts: readStats(this.db),
       issues: (this.progress ?? this.lastRun)?.issues.slice(0, 50) ?? [],
     }
@@ -261,6 +342,17 @@ export class Core {
       return row ? [{ ...c, id: `E${i + 1}`, text: row.content, rank: i, score: 1 / (i + 1) }] : []
     })
     return { coverage: a.coverage, evidence, note: a.note, suggestions: a.concepts.map((c) => c.label).slice(0, 5) }
+  }
+
+  /** A small picture, kept for the newest few hundred asked for. */
+  private thumb(key: string, path: string, ext: string) {
+    let t = this.thumbs.get(key)
+    this.thumbs.delete(key) // re-inserted below, so the map stays in order of use
+    t ??= this.thumbHost.render({ path, ext, page: 1, maxSide: 240 })
+    this.thumbs.set(key, t)
+    t.catch(() => this.thumbs.delete(key)) // a failure may pass: ask again next time
+    if (this.thumbs.size > 300) this.thumbs.delete(this.thumbs.keys().next().value!)
+    return t
   }
 
   problems(limit = 200) {
@@ -294,6 +386,7 @@ export class Core {
         removeFolder(this.db, str('path'))
         if (this.watcher) this.watchFolders()
         this.vectors.version++
+        this.visualVectors.version++ // ids are reused: a removed picture's vector must not meet a new file
         return true
       case 'exclusions.add':
         this.db.prepare('insert into exclusions(folder_id, pattern) values (null, ?)').run(str('pattern'))
@@ -319,6 +412,25 @@ export class Core {
         return searchFiles(this.db, checkFileSearch(params))
       case 'files.semantic':
         return relatedFiles(this.db, checkFileSearch(params), this.embedder, this.vectors)
+      case 'files.pictures': {
+        const p = checkFileSearch(params)
+        this.describing?.abort() // only the newest words matter
+        const signal = (this.describing = new AbortController()).signal
+        if (this.visual.state !== 'ready' || !this.visualVectors.count(this.db, VISUAL_ID)) return []
+        return picturesLike(this.db, p, (text) => this.visualHost.embedText(text, signal), this.visualVectors, VISUAL_ID)
+      }
+      case 'files.thumb': {
+        const uid = checkUids([params.uid])[0]
+        const d = this.db.prepare("select path, ext, hash from documents where uid = ? and family = 'image'").get(uid) as { path: string; ext: string; hash: string | null } | undefined
+        if (!d) throw new Error('No picture')
+        return this.thumb(`${uid}:${d.hash}`, d.path, d.ext)
+      }
+      case 'files.lookalikes':
+        if (this.visual.state !== 'ready') return { results: [], reason: 'no-model' }
+        return lookalikes(this.db, checkUids([params.uid])[0], this.visualVectors, VISUAL_ID, (id) => visualVector(this.db, VISUAL_ID, id))
+      case 'visual.install':
+        void this.installVisual()
+        return true
       case 'files.regions':
         return regionsOf(this.db, checkUids([params.uid])[0], str('query').slice(0, 500))
       case 'files.preview': {

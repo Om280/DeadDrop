@@ -85,6 +85,7 @@ const REASON_TEXT: Record<Exclude<FileReason, 'name-fuzzy'>, string> = {
   'content-some': 'Some of your words match',
   path: 'Folder name matches',
   semantic: 'Similar in meaning',
+  visual: 'Looks like your words',
 }
 const NAME_ORDER: FileReason[] = ['name-exact', 'name-prefix', 'name', 'name-fuzzy']
 const TEXT_ORDER: FileReason[] = ['phrase', 'content', 'content-some']
@@ -92,7 +93,7 @@ const TEXT_ORDER: FileReason[] = ['phrase', 'content', 'content-some']
 /** A short plain line: the strongest name reason, the strongest text reason, then folder or meaning. */
 export function reasonLine(f: FileResult): string {
   const first = (order: FileReason[]) => order.find((r) => f.reasons.includes(r))
-  const parts = [first(NAME_ORDER), first(TEXT_ORDER), f.reasons.includes('path') && 'path', f.reasons.includes('semantic') && 'semantic'].filter(
+  const parts = [first(NAME_ORDER), first(TEXT_ORDER), f.reasons.includes('path') && 'path', f.reasons.includes('semantic') && 'semantic', f.reasons.includes('visual') && 'visual'].filter(
     (r): r is FileReason => !!r,
   )
   // Recognised text is a reading of a picture, which can be wrong; never present it as the file's own words.

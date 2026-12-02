@@ -59,7 +59,7 @@ export type FileFilter =
   /** An absolute path, or a folder name matched anywhere in the path. */
   | { kind: 'folder'; value: string; source?: string }
 
-export type FileReason = 'name-exact' | 'name-prefix' | 'name' | 'name-fuzzy' | 'phrase' | 'content' | 'content-some' | 'path' | 'semantic'
+export type FileReason = 'name-exact' | 'name-prefix' | 'name' | 'name-fuzzy' | 'phrase' | 'content' | 'content-some' | 'path' | 'semantic' | 'visual'
 
 export interface FileResult {
   documentId: string
