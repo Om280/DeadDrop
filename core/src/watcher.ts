@@ -1,4 +1,4 @@
-import { watch as fsWatch, type FSWatcher } from 'node:fs'
+import { watch as fsWatch, realpathSync, type FSWatcher } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { SKIP_DIRS } from './files.ts'
@@ -68,7 +68,9 @@ export class FolderWatcher {
 
   private start(root: string, e: Entry): void {
     try {
-      const w = this.o.watch(root, { recursive: true }, (_ev, file) => {
+      // Watch the long form of the path: given a short 8.3 one (RUNNER~1), libuv aborts the whole process on the
+      // first change. Only .native expands those.
+      const w = this.o.watch(realpathSync.native(root), { recursive: true }, (_ev, file) => {
         if (e.w === w && !this.ignored(root, file)) this.mark(root)
       })
       w.on('error', () => { if (e.w === w) { e.w = null; try { w.close() } catch {} } })

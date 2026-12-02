@@ -1,3 +1,4 @@
+import { execSync, type ExecSyncOptions } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -94,6 +95,22 @@ function fake(failFirst = 0) {
   }) as unknown as WatchOptions['watch']
   return { ws, watch, last: () => ws[ws.length - 1] }
 }
+
+describe.runIf(process.platform === 'win32')('a short 8.3 path', () => {
+  it('is watched without bringing the process down', async () => {
+    const long = join(dir, 'a folder with a long name')
+    mkdirSync(long)
+    const short = execSync(`cmd /s /c "for %I in ("${long}") do @echo %~sI"`, { windowsVerbatimArguments: true } as ExecSyncOptions).toString().trim()
+    // Volumes with short names switched off give the long path back; the test then only covers the ordinary case.
+    const seen: string[][] = []
+    make({ reconcile: (r) => seen.push(r) }).setRoots([short])
+    let i = 0
+    await vi.waitFor(() => {
+      writeFileSync(join(long, `changed file ${i++}.txt`), 'x')
+      expect(seen).toContainEqual([short])
+    }, { timeout: 8000, interval: 200 })
+  })
+})
 
 describe('fake watch', () => {
   it('treats a null filename as a dirty root', async () => {
