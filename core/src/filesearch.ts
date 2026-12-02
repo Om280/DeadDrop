@@ -36,7 +36,7 @@ interface Hit {
   chunk?: { content: string; page: number | null; source?: string }
 }
 const COLS = 'd.id, d.uid, d.path, d.name, d.ext, d.family, d.size, d.modified_at, d.created_at, d.status, d.error'
-const SCORE: Record<FileReason, number> = { 'name-exact': 100, 'name-prefix': 80, name: 60, phrase: 55, path: 45, content: 40, 'name-fuzzy': 25, 'content-some': 15, semantic: 10 }
+const SCORE: Record<FileReason, number> = { 'name-exact': 100, 'name-prefix': 80, name: 60, phrase: 55, path: 45, content: 40, 'name-fuzzy': 25, 'content-some': 15, semantic: 10, visual: 10 }
 /** At or above this a match is strong: every word was found, not just some or something similar. */
 const STRONG = SCORE.content
 
@@ -302,6 +302,45 @@ export async function similarFiles(db: Db, uids: string[], embedder: Embedder | 
 export function checkUids(v: unknown): string[] {
   if (!Array.isArray(v) || !v.length || v.length > 48 || !v.every((u) => typeof u === 'string' && /^[0-9a-f]{32}$/.test(u))) throw new Error('Invalid parameter: uids')
   return v
+}
+
+/** How far below the best picture another may score, and the least any may score. Measured: see core/scripts/bench-visual.ts. */
+// Text to picture: the floor leaves 19 of 21 queries with no right picture empty and loses 1 answered query in 70.
+// Picture to picture: 85% of those shown are of the same subject, keeping 76% of them.
+export const VISUAL_CUT = { text: { floor: 0.674, margin: 0.05, strong: 0.74 }, image: { floor: 0.85, margin: 0.05, strong: 0.93 } }
+
+/** Pictures that look like a description. Their own embedding space: ranked among themselves, never against text scores. */
+export async function picturesLike(db: Db, params: FileSearchParams, embedText: (text: string) => Promise<Float32Array>, index: VectorIndex, model: string): Promise<FileResult[]> {
+  const { text, phrases, filters } = resolve(db, params)
+  if (!text || phrases.length) return [] // a quoted phrase asks for those words
+  const v = await embedText(text)
+  // Ranked among the pictures the filters allow, so a selective filter never loses its only matches.
+  const w = where(filters)
+  const allow = filters.length ? new Set((db.prepare(`select d.id from documents d where d.family = 'image' ${w.sql}`).all(...w.args) as { id: number }[]).map((r) => r.id)) : undefined
+  return pictures(db, index.search(db, model, v, 100, allow), VISUAL_CUT.text, filters, 24)
+}
+
+/** Pictures that look like this one. */
+export function lookalikes(db: Db, uid: string, index: VectorIndex, model: string, vector: (documentId: number) => Float32Array | null): SimilarFilesResult {
+  const d = db.prepare('select id from documents where uid = ?').get(uid) as { id: number } | undefined
+  const v = d && vector(d.id)
+  if (!v) return { results: [], reason: 'no-text' }
+  const hits = index.search(db, model, v, 100).filter((h) => h.id !== d.id)
+  return { results: pictures(db, hits, VISUAL_CUT.image, [], 10).map((file) => ({ file, explanation: 'Looks similar.', pairs: [] })) }
+}
+
+function pictures(db: Db, hits: { id: number; score: number }[], cut: { floor: number; margin: number; strong: number }, filters: FileFilter[], limit: number): FileResult[] {
+  const w = where(filters)
+  const get = db.prepare(`select ${COLS} from documents d where d.id = ? ${w.sql}`)
+  const out: FileResult[] = []
+  let best: number | undefined // the best that passes the filters sets the margin
+  for (const h of hits) {
+    if (h.score < Math.max(cut.floor, (best ?? h.score) - cut.margin) || out.length === limit) break
+    const row = get.get(h.id, ...w.args) as unknown as Row | undefined
+    if (row) best ??= h.score
+    if (row) out.push({ ...toResult({ row, score: SCORE.visual, reasons: new Set(['visual']) }, []), confidence: h.score >= cut.strong ? 'strong' : 'weak' })
+  }
+  return out
 }
 
 const FAMILIES = new Set(['pdf', 'document', 'image', 'code', 'data', 'text', 'presentation', 'audio', 'video', 'archive', 'other'])

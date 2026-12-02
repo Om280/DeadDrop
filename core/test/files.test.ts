@@ -171,7 +171,7 @@ describe('file catalogue', () => {
     const { db: source } = await library({ 'old name.txt': 'text' })
     source.exec(`vacuum into '${file.replace(/'/g, "''")}'`)
     const raw = new DatabaseSync(file)
-    raw.exec(`drop index documents_ocr; drop table ocr_regions; alter table documents drop column needs_ocr; alter table documents drop column ocr_key; alter table documents drop column ocr_error;
+    raw.exec(`drop table visual_vectors; drop index documents_ocr; drop table ocr_regions; alter table documents drop column needs_ocr; alter table documents drop column ocr_key; alter table documents drop column ocr_error;
       drop trigger words_ai; drop trigger words_ad; drop trigger words_au; drop table name_vocab; drop table name_words;
       drop index documents_uid; drop index documents_name; drop index documents_modified; drop index documents_created; drop index documents_family; drop index documents_ext;
       alter table documents drop column uid; alter table documents drop column file_id; delete from schema_migrations where version >= 3;`)

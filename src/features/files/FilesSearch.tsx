@@ -1,6 +1,6 @@
 import { ArrowUpRight, Check, Copy, FolderOpen, FolderPlus, Search, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { isDesktop, searchFiles, searchFilesByMeaning } from '../../backend'
+import { findPictures, isDesktop, searchFiles, searchFilesByMeaning } from '../../backend'
 import type { FileFamily, FileFilter, FileResult, FileSearchResponse } from '../../backend/types'
 import { FileTypeLabel } from '../../components/editorial'
 import { Button, Kbd, Progress } from '../../components/ui'
@@ -14,14 +14,15 @@ import { FOCUS_SEARCH_EVENT } from '../search/SearchField'
 import { usePreviewLayout } from '../search/usePreviewLayout'
 import { FileDetail } from './FileDetail'
 import { copyPath, DATE_PRESETS, dateFilter, FAMILY_NAME, filterLabel, openBlocker, openPath, reasonLine, relativeDir, revealPath, withManual, type DatePreset } from './fileSearch'
+import { Thumbnail } from './Thumbnail'
 import { useCopied } from './useCopied'
 import './FilesSearch.css'
 
 /** Typing keeps the last listed files up while the meaning search runs, for at most this long once it starts. */
 const HOLD_MS = 600
 /** How each group differs from a plain match, in words and as a mark in the margin: never by colour alone. */
-const GROUP_NOTE = { recent: '', weak: 'Fewer words in common', related: 'Alike in subject' }
-const GROUP_MARK = { recent: '', weak: '○', related: '≈' }
+const GROUP_NOTE = { recent: '', weak: 'Fewer words in common', related: 'Alike in subject', pictures: 'Look like your words' }
+const GROUP_MARK = { recent: '', weak: '○', related: '≈', pictures: '□' }
 const clamp = (i: number, n: number) => Math.max(0, Math.min(n - 1, i))
 const tokenKey = (f: FileFilter) => `${f.kind}:${filterLabel(f).text}`
 const focusVisible = (el: Element) => {
@@ -41,6 +42,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const [datePreset, setDatePreset] = useState<DatePreset | ''>('')
   const [response, setResponse] = useState<(FileSearchResponse & { query: string }) | null>(null)
   const [related, setRelated] = useState<FileResult[] | null>([]) // null: the meaning search has not answered yet
+  const [pictures, setPictures] = useState<FileResult[] | null>([]) // null: the picture search has not answered yet
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const fieldRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -59,6 +61,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       const show = (more: FileResult[] | null) => {
         setResponse({ ...r, query: input })
         setRelated(more)
+        setPictures(more && [])
       }
       const meaning = r.status === 'ok' && !!r.text.trim() // only filters or a quoted phrase: nothing to compare by meaning
       const hold = meaning && r.results.length === 0 && listed.current
@@ -66,12 +69,29 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       if (!meaning) return
       await new Promise((done) => setTimeout(done, 340)) // meaning search starts ~400 ms after typing stops
       if (stale) return
-      const slow = hold ? setTimeout(() => !stale && show(null), HOLD_MS) : undefined
+      // Pictures are asked at the same moment and answer on their own; neither waits for the other.
+      let answered: FileResult[] | undefined
+      let swapped = !hold // while the old list is held, new pictures wait with the rest
+      void findPictures(params).then((p) => {
+        answered = p
+        if (!stale && swapped) setPictures(p)
+      })
+      const slow = hold
+        ? setTimeout(() => {
+            if (stale) return
+            swapped = true
+            show(null)
+            if (answered) setPictures(answered)
+          }, HOLD_MS)
+        : undefined
       const more = await searchFilesByMeaning(params)
       clearTimeout(slow)
       if (stale) return
       const seen = new Set(r.results.map((f) => f.documentId))
-      show(more.filter((f) => !seen.has(f.documentId)))
+      setResponse({ ...r, query: input })
+      setRelated(more.filter((f) => !seen.has(f.documentId)))
+      swapped = true
+      if (hold) setPictures(answered ?? null) // never the previous query's
     }, 60)
     return () => {
       clearTimeout(timer)
@@ -93,7 +113,15 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const ok = response?.status === 'ok' ? response : null
   const strong = useMemo(() => ok?.results.filter((f) => f.confidence === 'strong') ?? [], [ok])
   const weak = useMemo(() => ok?.results.filter((f) => f.confidence !== 'strong') ?? [], [ok])
-  const items = useMemo(() => [...strong, ...weak, ...(related ?? [])], [strong, weak, related])
+  const pics = useMemo(() => {
+    const taken = new Set([...strong, ...weak, ...(related ?? [])].map((f) => f.documentId))
+    return (pictures ?? []).filter((f) => !taken.has(f.documentId))
+  }, [strong, weak, related, pictures])
+  const items = useMemo(() => [...strong, ...weak, ...(related ?? []), ...pics], [strong, weak, related, pics])
+  // With nothing else listed, "no match" waits for the pictures, however long the model takes to start.
+  const picturesPending = pictures === null && related !== null
+  // Also a picture result, though listed higher up: it shows its thumbnail there.
+  const shownAsPicture = useMemo(() => new Set((pictures ?? []).map((f) => f.documentId)), [pictures])
   const index = items.findIndex((f) => f.documentId === selectedId)
   const current = items[index] ?? null
   // A similar file opened from the panel, shown until the list selection moves.
@@ -231,10 +259,11 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       date={formatDate(f.modifiedAt, now)}
       selected={f.documentId === selectedId}
       onSelect={select}
+      picture={shownAsPicture.has(f.documentId)}
     />
   )
-  const group = (id: 'recent' | 'weak' | 'related', label: string, list: FileResult[]) => (
-    <div key={id} role="group" aria-labelledby={`${uid}-${id}`} aria-describedby={GROUP_NOTE[id] && `${uid}-${id}-note`} className={`fs-group is-${id}`}>
+  const group = (id: 'recent' | 'weak' | 'related' | 'pictures', label: string, list: FileResult[]) => (
+    <div key={id} role="group" aria-labelledby={`${uid}-${id}`} aria-describedby={GROUP_NOTE[id] && `${uid}-${id}-note`} className={`fs-group is-${id} ${id === 'pictures' ? 'is-related' : ''}`}>
       <div className="fs-head">
         <span className="fs-mark" aria-hidden="true">
           {GROUP_MARK[id]}
@@ -263,9 +292,11 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   if (response?.status === 'error') announce = 'Search failed'
   else if (ok) {
     const n = ok.results.length
-    if (n === 0) announce = related === null ? '' : related.length ? 'No exact matches' : folders.length === 0 ? 'Nothing is indexed yet' : 'No files found'
+    // What is already listed is named at once; only "nothing found" waits for the pictures.
+    if (n === 0) announce = related === null ? '' : related.length || pics.length ? 'No exact matches' : picturesPending ? '' : folders.length === 0 ? 'Nothing is indexed yet' : 'No files found'
     else announce = ok.truncated ? `Showing the first ${formatCount(n)} files` : (n === 1 ? 'One file' : `${formatCount(n)} files`)
-    if (related?.length) announce += ` · ${related.length === 1 ? 'One' : related.length} related by meaning`
+    if (related?.length) announce += ` · ${related.length === 1 ? 'One' : related.length} related${pics.length ? '' : ' by meaning'}`
+    if (pics.length) announce += ` · ${pics.length === 1 ? 'One picture' : `${formatCount(pics.length)} pictures`}`
   }
 
   // The headline says what happened, in the same place and size of space every time, so the field never moves.
@@ -298,9 +329,9 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
         </Button>
       </div>
     )
-  } else if (items.length === 0 && related === null) {
+  } else if (items.length === 0 && (related === null || picturesPending)) {
     waiting = true
-    headline = 'Looking for related files…'
+    headline = related === null ? 'Looking for related files…' : 'Looking at pictures…'
     body = <Skeleton />
   } else if (items.length === 0) {
     const imagesOnly = response.filters.some((f) => f.kind === 'type' && f.value === 'image')
@@ -340,6 +371,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
             ))}
           {weak.length > 0 && group('weak', 'Weaker matches', weak)}
           {!!related?.length && group('related', 'Related by meaning', related)}
+          {pics.length > 0 && group('pictures', 'Pictures', pics)}
         </div>
         {/* What the keys do while the list has focus. The keys and the detail panel are the accessible route; this is a reminder. */}
         <div className="fs-keys" aria-hidden="true">
@@ -371,7 +403,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     >
       <div className="ws-list-pane">
         <header className="ws-band">
-          {(!response || waiting) && <Progress label={waiting ? 'Looking for related files' : 'Searching'} />}
+          {(!response || waiting) && <Progress label={waiting ? headline.replace('…', '') : 'Searching'} />}
           <h1 key={String(display)} className={`ws-headline ${display ? 'is-display' : ''}`} title={display ? undefined : headline}>
             {headline}
           </h1>
@@ -382,7 +414,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
           )}
         </header>
         <div role="status" className="sr-only">
-          {announce}
+          {announce || (picturesPending ? 'Looking at pictures…' : '')}
         </div>
         <div className="ws-field">
           <div className="sf">
@@ -522,17 +554,19 @@ const FileRow = memo(function FileRow({
   date,
   selected,
   onSelect,
+  picture,
 }: {
   file: FileResult
   words: string[]
   dir: string
   date: string
+  picture: boolean
   selected: boolean
   onSelect: (id: string) => void
 }) {
   const [over, setOver] = useState(false)
   // Found by meaning alone: the group heading already says so.
-  const reason = file.reasons.length === 1 && file.reasons[0] === 'semantic' ? '' : reasonLine(file)
+  const reason = file.reasons.length === 1 && (file.reasons[0] === 'semantic' || file.reasons[0] === 'visual') ? '' : reasonLine(file)
   return (
     <div
       id={`file-${file.documentId}`}
@@ -560,6 +594,7 @@ const FileRow = memo(function FileRow({
           ))}
         </span>
       )}
+      {(picture || file.reasons.includes('visual')) && <Thumbnail uid={file.uid} version={file.modifiedAt} />}
       {file.snippet && (
         <p className={`fs-snippet ${file.family === 'code' || file.family === 'data' || file.snippet.source === 'ocr' ? 'is-plain' : ''} ${file.snippet.source === 'ocr' ? 'is-ocr' : ''}`}>
           <Highlighted passage={file.snippet} />

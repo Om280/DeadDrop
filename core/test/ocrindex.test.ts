@@ -88,6 +88,13 @@ describe('recognised text in the index', () => {
     expect(ocrPending(db, M)).toBe(0)
   })
 
+  it('does not index the stray letters a photo yields, though their places are kept', async () => {
+    await pass(reading(result('C ', '0')))
+    expect(row()).toMatchObject({ status: 'skipped', error: 'No text found' })
+    expect(chunks()).toEqual([])
+    expect(db.prepare('select count(*) n from ocr_regions').get()).toEqual({ n: 2 })
+  })
+
   it('an image without text, and one that cannot be read, are settled once and stay findable by name', async () => {
     await pass(reading({ pages: [page([])], pageCount: 1 }))
     expect(row()).toMatchObject({ status: 'skipped', error: 'No text found', ocr_error: null })
@@ -115,6 +122,18 @@ describe('recognised text in the index', () => {
     await pass(mixed)
     expect(row('d.png')).toMatchObject({ ocr_error: 'OCR worker crashed' })
     expect(ocrPending(db, M)).toBe(0)
+  })
+
+  it('three failures in a row are the engine, even after it has worked: no file is held to account', async () => {
+    for (const n of ['b', 'c', 'd']) writeFileSync(join(root, `${n}.png`), n)
+    await pass(reading(result('proven words here')))
+    await indexAll(db)
+    for (const n of ['b', 'c', 'd']) appendFileSync(join(root, `${n}.png`), ' again')
+    await indexAll(db)
+    const out = reading(async () => Promise.reject(new Error('out of memory')))
+    for (let i = 0; i < 4; i++) await expect(pass(out)).rejects.toThrow('out of memory')
+    expect(db.prepare('select count(*) n from documents where ocr_error is not null or ocr_key like \'%!%\'').get()).toEqual({ n: 0 })
+    expect(ocrPending(db, M)).toBe(3)
   })
 
   it('a file that is away, or edited while being read, is left for the next pass; its record is untouched', async () => {
@@ -195,8 +214,8 @@ describe('recognised text in the index', () => {
     const file = join(dir, 'v3.db')
     db.exec(`vacuum into '${file.replace(/'/g, "''")}'`)
     const raw = new DatabaseSync(file)
-    raw.exec(`drop index documents_ocr; drop table ocr_regions; alter table documents drop column needs_ocr; alter table documents drop column ocr_key; alter table documents drop column ocr_error;
-      delete from schema_migrations where version = 4; update documents set error = 'OCR is not implemented yet' where name = 'shot.png'`)
+    raw.exec(`drop table visual_vectors; drop index documents_ocr; drop table ocr_regions; alter table documents drop column needs_ocr; alter table documents drop column ocr_key; alter table documents drop column ocr_error;
+      delete from schema_migrations where version >= 4; update documents set error = 'OCR is not implemented yet' where name = 'shot.png'`)
     raw.prepare("update documents set ext = 'pdf', page_count = 5, meta_json = '{\"textPages\":2}' where name = 'notes.txt'").run()
     const ids = raw.prepare('select id, uid from documents order by id').all()
     raw.close()

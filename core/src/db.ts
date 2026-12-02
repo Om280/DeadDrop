@@ -154,6 +154,19 @@ const MIGRATIONS: string[] = [
   update documents set needs_ocr = 1, error = 'Waiting for text recognition' where status = 'skipped' and hash is not null and (family = 'image' or error like 'Scanned PDF%');
   update documents set needs_ocr = 1 where ext = 'pdf' and status = 'indexed' and json_extract(meta_json, '$.textPages') < page_count;
   `,
+  // 5: pictures as vectors, in a space of their own. A row counts only while its hash is the document's.
+  `
+  create table visual_vectors(
+    document_id integer primary key references documents(id) on delete cascade,
+    model_id text not null,
+    hash text not null,
+    dims integer not null,
+    vector blob,                   -- Float32 little-endian, unit length; null until it could be read
+    error text,
+    tries integer not null default 0
+  );
+  create index visual_vectors_model on visual_vectors(model_id) where vector is not null;
+  `,
 ]
 
 export type Stats = { documents: number; indexed: number; skipped: number; errors: number; chunks: number; embedded: number }

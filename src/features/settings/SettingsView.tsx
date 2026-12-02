@@ -1,7 +1,7 @@
 import { useNow } from '../../lib/useNow'
 import { FolderPlus, X } from 'lucide-react'
-import type { ReactNode } from 'react'
-import type { BackendInfo } from '../../backend/types'
+import { useEffect, useRef, type ReactNode } from 'react'
+import type { BackendInfo, CoreStatus } from '../../backend/types'
 import { Button, IconButton, Kbd } from '../../components/ui'
 import { formatDate } from '../../lib/format'
 import { call } from '../../backend'
@@ -28,6 +28,69 @@ function Group({ title, note, children }: { title: string; note?: string; childr
     </section>
   )
 }
+
+type ModelStatus = NonNullable<CoreStatus['ocr']>
+
+/** An optional local model: what it is, where it stands, and the one button that moves it on. */
+function Optional({ title, note, what, install, model, fallbackMB, status, leftOf, idle, after }: { title: string; note: string; what: string; install: string; model: string; fallbackMB: number; status?: ModelStatus; leftOf: string; idle: string; after: string }) {
+  const lower = what.toLowerCase()
+  const statusRef = useRef<HTMLElement>(null)
+  const pressed = useRef(false)
+  useEffect(() => {
+    // The button leaves once installed: keep focus where the outcome is told, but only if it was pressed.
+    if (status?.state === 'ready' && pressed.current && document.activeElement === document.body) statusRef.current?.focus()
+  }, [status?.state])
+  return (
+    <Group title={title} note={note}>
+      <dl className="set-facts">
+        <dt>Model</dt>
+        <dd className="mono">
+          {model} · ~{status?.approxMB ?? fallbackMB} MB
+        </dd>
+        <dt>Status</dt>
+        <dd ref={statusRef} tabIndex={-1}>
+          {!status && <span className="set-dim">Needs the desktop app (or the dev bridge).</span>}
+          {status?.state === 'ready' && (
+            <span className="set-dim">
+              {status.pending ? `Installed · ${formatCount(status.pending)} ${status.pending === 1 ? 'file' : 'files'} ${leftOf}` : `Installed · nothing ${leftOf}`}
+            </span>
+          )}
+          {(status?.state === 'missing' || status?.state === 'error') && (
+            <>
+              <span className="set-pill">{status.state === 'error' ? 'Stopped' : 'Not installed'}</span>
+              <span className="set-dim">{status.error ?? idle}</span>
+            </>
+          )}
+          {(status?.state === 'downloading' || status?.state === 'loading') && <span className="set-dim">{`Downloading ${Math.round(status.progress ?? 0)}%`}</span>}
+        </dd>
+      </dl>
+      <p className="sr-only" role="status">
+        {status?.state === 'downloading' && `Downloading ${lower}`}
+        {status?.state === 'ready' && `${what} is installed`}
+        {status?.state === 'error' && `${what} stopped. ${status.error ?? ''}`}
+      </p>
+      {status?.state === 'downloading' && <Progress value={(status.progress ?? 0) / 100} label={`${what} download`} />}
+      {(status?.state === 'missing' || status?.state === 'error' || status?.state === 'downloading' || status?.state === 'loading') && (
+        <div className="set-actions">
+          <Button
+            variant="secondary"
+            aria-disabled={status.state === 'downloading' || status.state === 'loading'} // kept in place, so pressing it does not lose focus
+            onClick={async () => {
+              if (status.state === 'downloading' || status.state === 'loading') return
+              pressed.current = true
+              await call(status.state === 'error' ? 'index.start' : install)
+              await refreshStatus()
+            }}
+          >
+            {status.state === 'error' ? `Try again (${lower})` : `Download ${lower} (${status.approxMB} MB)`}
+          </Button>
+          {status.state !== 'error' && <span className="set-dim">One-time download from huggingface.co. {after}</span>}
+        </div>
+      )}
+    </Group>
+  )
+}
+
 
 const THEMES = [
   ['system', 'System'],
@@ -115,50 +178,31 @@ export function SettingsView({ info }: { info: BackendInfo | null }) {
         )}
       </Group>
 
-      <Group title="Text recognition" note="Reads text in images and scanned pages, so you can find them by what they say. Optional.">
-        <dl className="set-facts">
-          <dt>Model</dt>
-          <dd className="mono">PP-OCRv6 small · ~{ocr?.approxMB ?? 31} MB</dd>
-          <dt>Status</dt>
-          <dd>
-            {!ocr && <span className="set-dim">Needs the desktop app (or the dev bridge).</span>}
-            {ocr?.state === 'ready' && (
-              <span className="set-dim">
-                {ocr.pending ? `Installed · ${formatCount(ocr.pending)} ${ocr.pending === 1 ? 'file' : 'files'} left to read` : 'Installed · nothing left to read'}
-              </span>
-            )}
-            {(ocr?.state === 'missing' || ocr?.state === 'error') && (
-              <>
-                <span className="set-pill">{ocr.state === 'error' ? 'Stopped' : 'Not installed'}</span>
-                <span className="set-dim">{ocr.error ?? 'Images are found by name only until it is installed.'}</span>
-              </>
-            )}
-            {(ocr?.state === 'downloading' || ocr?.state === 'loading') && <span className="set-dim">{`Downloading ${Math.round(ocr.progress ?? 0)}%`}</span>}
-          </dd>
-        </dl>
-        <p className="sr-only" role="status">
-          {ocr?.state === 'downloading' && 'Downloading text recognition'}
-          {ocr?.state === 'ready' && 'Text recognition is installed'}
-          {ocr?.state === 'error' && `Text recognition stopped. ${ocr.error ?? ''}`}
-        </p>
-        {ocr?.state === 'downloading' && <Progress value={(ocr.progress ?? 0) / 100} label="Text recognition download" />}
-        {(ocr?.state === 'missing' || ocr?.state === 'error' || ocr?.state === 'downloading') && (
-          <div className="set-actions">
-            <Button
-              variant="secondary"
-              aria-disabled={ocr.state === 'downloading'} // kept in place, so pressing it does not lose focus
-              onClick={async () => {
-                if (ocr.state === 'downloading') return
-                await call(ocr.state === 'error' ? 'index.start' : 'ocr.install')
-                await refreshStatus()
-              }}
-            >
-              {ocr.state === 'error' ? 'Try again' : `Download text recognition (${ocr.approxMB} MB)`}
-            </Button>
-            {ocr.state !== 'error' && <span className="set-dim">One-time download from huggingface.co. Images are read on this computer, in the background.</span>}
-          </div>
-        )}
-      </Group>
+      <Optional
+        title="Text recognition"
+        note="Reads text in images and scanned pages, so you can find them by what they say. Optional."
+        what="Text recognition"
+        install="ocr.install"
+        model="PP-OCRv6 small"
+        fallbackMB={31}
+        status={ocr}
+        leftOf="left to read"
+        idle="Images are found by name only until it is installed."
+        after="Images are read on this computer, in the background."
+      />
+
+      <Optional
+        title="Visual search"
+        note="Finds pictures by what they show, and pictures that look alike. Optional."
+        what="Visual search"
+        install="visual.install"
+        model="EmbeddingGemma 2"
+        fallbackMB={316}
+        status={core?.visual}
+        leftOf="left to look at"
+        idle="Pictures are found by name and recognised text only until it is installed."
+        after="Pictures are looked at on this computer, in the background."
+      />
 
       <Group title="Language model" note="Writes explanations from your files, locally. Optional: search and quoted answers work without it.">
         <ModelManager />

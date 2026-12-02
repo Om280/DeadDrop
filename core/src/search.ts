@@ -12,16 +12,22 @@ export function terms(query: string): string[] {
 
 export const ftsQuote = (t: string) => `"${t.replace(/"/g, '""')}"`
 
-/** Exact in-memory vector scan. Rebuilt lazily after indexing changes `version`. */
+/** Exact in-memory vector scan of one embedding space. Rebuilt lazily after indexing changes `version`. */
 export class VectorIndex {
   private ids = new Int32Array(0)
   private data = new Float32Array(0)
   private dims = 0
   private builtFor = -1
   version = 0
+  private sql: string
+
+  /** `sql` selects id and vector for one model. */
+  constructor(sql = 'select id, vector from chunks where vector is not null and model_id = ?') {
+    this.sql = sql
+  }
 
   private build(db: Db, modelId: string) {
-    const rows = db.prepare('select id, vector from chunks where vector is not null and model_id = ?').all(modelId) as { id: number; vector: Uint8Array }[]
+    const rows = db.prepare(this.sql).all(modelId) as { id: number; vector: Uint8Array }[]
     this.dims = rows.length ? rows[0].vector.byteLength / 4 : 0
     this.ids = new Int32Array(rows.length)
     this.data = new Float32Array(rows.length * this.dims)
@@ -33,11 +39,12 @@ export class VectorIndex {
   }
 
   /** Top-k chunk ids by cosine (vectors are unit length, so a dot product). */
-  search(db: Db, modelId: string, q: Float32Array, k: number): { id: number; score: number }[] {
+  search(db: Db, modelId: string, q: Float32Array, k: number, allow?: Set<number>): { id: number; score: number }[] {
     if (this.builtFor !== this.version) this.build(db, modelId)
     const n = this.ids.length
     const top: { id: number; score: number }[] = []
     for (let i = 0; i < n; i++) {
+      if (allow && !allow.has(this.ids[i])) continue
       let s = 0
       const o = i * this.dims
       for (let j = 0; j < this.dims; j++) s += this.data[o + j] * q[j]
@@ -51,6 +58,12 @@ export class VectorIndex {
   }
 
   get size() {
+    return this.ids.length
+  }
+
+  /** How many vectors the space holds, as of the last change. */
+  count(db: Db, modelId: string) {
+    if (this.builtFor !== this.version) this.build(db, modelId)
     return this.ids.length
   }
 }
