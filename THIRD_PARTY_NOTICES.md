@@ -55,8 +55,8 @@ sharp and onnxruntime-web are replaced by local stubs with no native code (see c
 | [@reflink/reflink-win32-x64-msvc](https://github.com/pnpm/reflink) | 0.1.19 | MIT | core |
 | [@simple-git/args-pathspec](https://github.com/steveukx/git-js) | 1.0.4 | MIT | core |
 | [@simple-git/argv-parser](https://github.com/steveukx/git-js) | 3.0.0 | MIT | core |
-| [@tauri-apps/api](https://github.com/tauri-apps/tauri) | 2.12.5 | Apache-2.0 OR MIT | ui |
-| [@tauri-apps/plugin-dialog](https://github.com/tauri-apps/plugins-workspace) | 2.8.4 | MIT OR Apache-2.0 | ui |
+| [@tauri-apps/api](https://github.com/tauri-apps/tauri) | 2.13.0 | Apache-2.0 OR MIT | ui |
+| [@tauri-apps/plugin-dialog](https://github.com/tauri-apps/plugins-workspace) | 2.9.0 | MIT OR Apache-2.0 | ui |
 | [@tauri-apps/plugin-opener](https://github.com/tauri-apps/plugins-workspace) | 2.7.3 | MIT OR Apache-2.0 | ui |
 | [@tauri-apps/plugin-shell](https://github.com/tauri-apps/plugins-workspace) | 2.6.0 | MIT OR Apache-2.0 | ui |
 | [@tinyhttp/content-disposition](https://github.com/tinyhttp/tinyhttp) | 2.2.4 | MIT | core |
@@ -921,7 +921,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### @tauri-apps/api@2.12.5, pdfjs-dist@6.5.438
+### @tauri-apps/api@2.13.0, pdfjs-dist@6.5.438
 
 ```text
 Apache License
@@ -1102,7 +1102,7 @@ Apache License
    END OF TERMS AND CONDITIONS
 ```
 
-### @tauri-apps/api@2.12.5
+### @tauri-apps/api@2.13.0
 
 ```text
 MIT License
@@ -1128,7 +1128,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @tauri-apps/plugin-dialog@2.8.4, @tauri-apps/plugin-opener@2.7.3, @tauri-apps/plugin-shell@2.6.0
+### @tauri-apps/plugin-dialog@2.9.0, @tauri-apps/plugin-opener@2.7.3, @tauri-apps/plugin-shell@2.6.0
 
 ```text
 SPDXVersion: SPDX-2.1
