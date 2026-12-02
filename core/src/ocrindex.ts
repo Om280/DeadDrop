@@ -41,7 +41,10 @@ export async function ocrPass(db: Db, runner: OcrRunner, model: string, o: { sig
   let added = 0
   // Whether this model has ever read anything here. Until it has, a failure may be the engine's, not the file's.
   let proven = !!db.prepare("select 1 from documents where ocr_key like ? || ':%' and ocr_error is null limit 1").get(model)
-  let failures = 0
+  // Failures in a row point at the engine (out of memory, a crash), not the files: they are counted against
+  // a file only once another file succeeds, or the pass ends with fewer than three of them.
+  const doubtful: (() => void)[] = []
+  const record = () => doubtful.splice(0).forEach((f) => proven && f())
   // The id only moves forward, so a file that cannot be read now is tried again by the next pass, not in a loop.
   for (let after = 0; !o.signal?.aborted; ) {
     const d = next.get(model, after) as Due | undefined
@@ -66,6 +69,7 @@ export async function ocrPass(db: Db, runner: OcrRunner, model: string, o: { sig
         }
         const r = await runner.run({ path: d.path, ext: d.ext, ...(d.ext === 'pdf' ? { pages } : {}) }, o.signal)
         proven = true
+        record()
         if (!(await unchanged(d))) break
         const fresh = page === 0
         page = pages[pages.length - 1]
@@ -76,14 +80,18 @@ export async function ocrPass(db: Db, runner: OcrRunner, model: string, o: { sig
         if (page >= last) break
       }
     } catch (e) {
-      if (o.signal?.aborted) break
+      if (o.signal?.aborted) return added
       const message = (e as Error).message ?? String(e)
-      if (!(e instanceof SkipFile) && !proven && ++failures >= 3) throw e
       if (!(await unchanged(d))) continue // the file went away: not its fault
-      if (e instanceof SkipFile || (proven && tries >= TRIES)) settle.run(key, message, message, d.id, d.hash)
-      else if (proven) note.run(`${key}${page ? `#${page}` : ''}!${tries}`, d.id, d.hash)
+      if (e instanceof SkipFile) settle.run(key, message, message, d.id, d.hash)
+      else {
+        const at = page
+        doubtful.push(() => (tries >= TRIES ? settle.run(key, message, message, d.id, d.hash) : note.run(`${key}${at ? `#${at}` : ''}!${tries}`, d.id, d.hash)))
+        if (doubtful.length >= 3) throw e
+      }
     }
   }
+  if (!o.signal?.aborted) record()
   return added
 }
 

@@ -696,6 +696,15 @@ describe('pictures', () => {
     expect(screen.getByText('No files match “zzz”')).toBeTruthy()
   })
 
+  it('names what is already listed while the pictures are still being looked at', async () => {
+    b.searchFilesByMeaning.mockResolvedValue([file('cousin.pdf', { reasons: ['semantic'] })])
+    b.findPictures.mockImplementation(() => new Promise<FileResult[]>(() => {}))
+    await search('zzz')
+    await screen.findByText('cousin.pdf', undefined, { timeout: 2000 })
+    expect(screen.getByRole('status').textContent).toBe('No exact matches · One related by meaning')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('No exact matches')
+  })
+
   it('never lists the previous query’s pictures under new words, while its own are still pending', async () => {
     b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([], [], p.query))
     b.findPictures.mockImplementation(async (p: FileSearchParams) => (p.query === 'beach' ? [pic('barn.jpg')] : new Promise<FileResult[]>(() => {})))

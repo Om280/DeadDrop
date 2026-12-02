@@ -124,6 +124,18 @@ describe('recognised text in the index', () => {
     expect(ocrPending(db, M)).toBe(0)
   })
 
+  it('three failures in a row are the engine, even after it has worked: no file is held to account', async () => {
+    for (const n of ['b', 'c', 'd']) writeFileSync(join(root, `${n}.png`), n)
+    await pass(reading(result('proven words here')))
+    await indexAll(db)
+    for (const n of ['b', 'c', 'd']) appendFileSync(join(root, `${n}.png`), ' again')
+    await indexAll(db)
+    const out = reading(async () => Promise.reject(new Error('out of memory')))
+    for (let i = 0; i < 4; i++) await expect(pass(out)).rejects.toThrow('out of memory')
+    expect(db.prepare('select count(*) n from documents where ocr_error is not null or ocr_key like \'%!%\'').get()).toEqual({ n: 0 })
+    expect(ocrPending(db, M)).toBe(3)
+  })
+
   it('a file that is away, or edited while being read, is left for the next pass; its record is untouched', async () => {
     const away = join(dir, 'away')
     renameSync(root, away)

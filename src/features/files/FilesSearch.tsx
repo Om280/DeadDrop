@@ -292,9 +292,10 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   if (response?.status === 'error') announce = 'Search failed'
   else if (ok) {
     const n = ok.results.length
-    if (n === 0) announce = related === null || picturesPending ? '' : related.length || pics.length ? 'No exact matches' : folders.length === 0 ? 'Nothing is indexed yet' : 'No files found'
+    // What is already listed is named at once; only "nothing found" waits for the pictures.
+    if (n === 0) announce = related === null ? '' : related.length || pics.length ? 'No exact matches' : picturesPending ? '' : folders.length === 0 ? 'Nothing is indexed yet' : 'No files found'
     else announce = ok.truncated ? `Showing the first ${formatCount(n)} files` : (n === 1 ? 'One file' : `${formatCount(n)} files`)
-    if (related?.length && (n > 0 || !picturesPending)) announce += ` · ${related.length === 1 ? 'One' : related.length} related${pics.length ? '' : ' by meaning'}`
+    if (related?.length) announce += ` · ${related.length === 1 ? 'One' : related.length} related${pics.length ? '' : ' by meaning'}`
     if (pics.length) announce += ` · ${pics.length === 1 ? 'One picture' : `${formatCount(pics.length)} pictures`}`
   }
 

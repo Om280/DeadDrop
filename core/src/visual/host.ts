@@ -18,8 +18,9 @@ export class VisualHost extends ChildHost<VisualMessage> {
   private cpu = false
 
   constructor(opts: ChildOptions & { modelDir: string }) {
-    // Loading the models takes 15-30 s here, so keep them a while: half a gigabyte, given back after five idle minutes.
-    super('Visual', new URL('./worker.ts', import.meta.url), false, { idleMs: 300_000, ...opts })
+    // Loading takes about 2 s on an idle machine and far longer under memory pressure: keep the models (about half a
+    // gigabyte) through a burst of searches, and give them back after a minute.
+    super('Visual', new URL('./worker.ts', import.meta.url), false, { idleMs: 60_000, ...opts })
     this.modelDir = opts.modelDir
   }
 
