@@ -21,7 +21,8 @@ const PRUNE: RegExp[] = [
   /^onnxruntime-node\/bin\/napi-v\d+\/win32\/x64\/DirectML\.dll$/, // unused GPU provider; dxcompiler and dxil serve WebGPU, which visual search uses
   /^@napi-rs\/canvas-(?!win32-x64-msvc)/, // image decoding for other platforms
   /^@node-llama-cpp\/(win-arm64|win-x64-cuda|win-x64-cuda-ext|linux-.*|mac-.*)(\/|$)/, // llama.cpp builds for other platforms and CUDA; Windows x64 ships CPU + Vulkan
-  /^node-llama-cpp\/(llama|templates)(\/|$)/, // llama.cpp sources for building from source; never used (build: 'never')
+  // llama.cpp sources, for building from source (build: 'never'). The rest of llama/ is read at run time: keep it.
+  /^node-llama-cpp\/(llama\/(gitRelease\.bundle|llama\.cpp)|templates)(\/|$)/,
   /^pdfjs-dist\/(build|web|types|image_decoders)(\/|$)/, // non-legacy and viewer builds; Node uses legacy/build
   /^@huggingface\/transformers\/dist\/(transformers\.(web|min)|transformers\.js$|ort-)/, // browser bundles
   /^@huggingface\/transformers\/(src|types)(\/|$)/,
