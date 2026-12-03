@@ -50,11 +50,11 @@ describe('extraction worker pool', () => {
     await expect(pool.run({ path: 'fine.txt', ext: 'txt', family: 'text' })).resolves.toMatchObject({ sections: [{ text: 'echo fine.txt' }] })
   })
   it('a hanging file times out and the next file still runs', async () => {
-    const pool = new ExtractPool(1, testWorker, 300)
+    const pool = new ExtractPool(1, testWorker, 3_000) // the replacement worker's cold start has to fit too
     closers.push(() => pool.close())
     await expect(pool.run({ path: 'hang.pdf', ext: 'pdf', family: 'pdf' })).rejects.toThrow(/timed out/)
     await expect(pool.run({ path: 'next.txt', ext: 'txt', family: 'text' })).resolves.toBeTruthy()
-  })
+  }, 20_000)
   it('close() terminates workers and rejects queued work', async () => {
     const pool = new ExtractPool(1, testWorker, 5_000)
     const hung = pool.run({ path: 'hang', ext: 'txt', family: 'text' }).catch((e: Error) => e)

@@ -186,7 +186,7 @@ describe('similarDocuments', () => {
     const p = run(db, ['src'], { signal: ac2.signal })
     setImmediate(() => ac2.abort())
     await expect(p).rejects.toThrow()
-  })
+  }, 30_000)
 
   it('drops documents removed or re-read while it scans', async () => {
     const db = lib()

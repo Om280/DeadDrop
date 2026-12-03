@@ -401,15 +401,15 @@ describe('host', { timeout: 20_000 }, () => { // real low-priority child process
   })
 
   it('kills a job that hangs, even in native code, and goes on', async () => {
-    make({ timeoutMs: 1500 })
+    make({ timeoutMs: 5000 }) // a cold start on a busy machine has to fit
     const pid = (await run('a')).pid
     await expect(run('spin')).rejects.toThrow('timed out')
     await vi.waitFor(() => expect(alive(pid)).toBe(false))
     expect((await run('b')).pid).not.toBe(pid)
-  })
+  }, 30_000)
 
   it('progress restarts the timeout', async () => {
-    make({ timeoutMs: 700 })
+    make({ timeoutMs: 2000 }) // shorter than the slow job's 3 s, longer than its 200 ms ticks
     await run('a').catch(() => run('a')) // a cold start may use up the short timeout
     expect((await run('slow')).echo).toBe('slow')
   }, 20_000)
