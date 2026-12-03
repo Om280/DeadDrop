@@ -51,12 +51,15 @@ if (httpPort) {
       if (body.length > 1e6) req.destroy() // 1 MB is far beyond any RPC call
     })
     req.on('end', async () => {
+      // The answer first: headers written before a call that then fails could not be written again, which crashed the core.
+      let answer: unknown
       try {
         const { method, params } = JSON.parse(body)
-        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ result: await call(method, params) }))
+        answer = { result: await call(method, params) }
       } catch (e) {
-        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ error: String((e as Error).message ?? e) }))
+        answer = { error: String((e as Error).message ?? e) }
       }
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(answer))
     })
   }).listen(port, '127.0.0.1', () => process.stderr.write(`DeadDrop core (dev bridge) on http://127.0.0.1:${port}  data: ${dataDir}\n`))
 } else {

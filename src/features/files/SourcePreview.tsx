@@ -9,7 +9,7 @@ const SETTLE_MS = 150
 const LINES = 3
 
 /** The original picture or page, with the recognised lines that hold the searched words marked where they are. */
-export function SourcePreview({ file, query }: { file: FileResult; query: string }) {
+export function SourcePreview({ file, query, onRead }: { file: FileResult; query: string; onRead?: () => void }) {
   const headId = useId()
   const ocr = useCoreStatus()?.ocr?.state
   const [image, setImage] = useState<SourceImage | null | 'failed'>(null)
@@ -31,17 +31,20 @@ export function SourcePreview({ file, query }: { file: FileResult; query: string
   }, [file.uid, file.snippet?.page, query])
 
   const matches = (found?.regions.filter((r) => r.match) ?? []).sort((a, b) => b.match - a.match) // the line with most of the words first
-  const page = file.ext === 'pdf' ? `Page ${found?.page ?? file.snippet?.page ?? 1}` : ''
+  const number = found?.page ?? file.snippet?.page ?? 1
+  const page = file.ext === 'pdf' ? `Page ${number}` : ''
   const unread = file.family === 'image' && file.content === 'skipped'
   return (
     <section className="preview-section" aria-labelledby={headId}>
       <h3 id={headId}>Original</h3>
-      <figure className="src-fig">
+      <figure className="src-fig" data-shown={number}>
         {image === 'failed' && <p className="src-note">This file cannot be shown here.</p>}
         {image === null && <div className="src-wait" aria-hidden="true" />}
         {image && image !== 'failed' && (
           <>
             <Picture image={image} page={found} label={`${file.name}${page && `, ${page.toLowerCase()}`}`} />
+            {/* Laid over the picture, for the pointer: the Read button above is the named way in. */}
+            {onRead && <button type="button" className="src-open" tabIndex={-1} aria-hidden="true" onClick={onRead} />}
             {found && matches.length > 0 && <Picture image={image} page={found} crop={around(found, matches[0].quad)} />}
           </>
         )}
@@ -75,7 +78,7 @@ function best(pages: RegionPage[]): number | undefined {
 
 /** Drawn as SVG so the marks share the picture's own coordinates at any size. A crop only enlarges what the list below
  *  already says, so it has no name of its own. */
-function Picture({ image, page, label, crop }: { image: SourceImage; page: RegionPage | null; label?: string; crop?: Box }) {
+export function Picture({ image, page, label, crop }: { image: SourceImage; page: RegionPage | null; label?: string; crop?: Box }) {
   const w = page?.width || image.width / image.scale
   const h = page?.height || image.height / image.scale
   const box = crop ?? { x: 0, y: 0, w, h }

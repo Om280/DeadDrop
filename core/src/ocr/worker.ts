@@ -2,7 +2,7 @@
 // process dies. stdout is closed by the host.
 import { SkipFile } from '../extract.ts'
 import { createEngine, type OcrEngine } from './engine.ts'
-import { decodeImage, decodePage, IMAGE_EXTS, openPdf, pagesWithoutText, renderPreview } from './image.ts'
+import { decodeImage, decodePage, IMAGE_EXTS, openPdf, pagesWithoutText, pdfLayout, renderPreview } from './image.ts'
 import type { HostMessage, WorkerMessage } from './host.ts'
 import type { OcrModels, OcrPage, OcrResult, OcrTask, Quad } from './types.ts'
 
@@ -49,7 +49,7 @@ process.on('message', async (m: HostMessage) => {
     send({ id: m.id, progress: true })
   }
   try {
-    const result = m.kind === 'ocr' ? await ocr(m.task, m.models, progress) : await renderPreview(m.task)
+    const result = m.kind === 'ocr' ? await ocr(m.task, m.models, progress) : m.kind === 'layout' ? await pdfLayout(m.task.path) : await renderPreview(m.task)
     send({ id: m.id, ok: true, result })
   } catch (e) {
     send({ id: m.id, ok: false, skip: e instanceof SkipFile, message: String((e as Error)?.message ?? e) })

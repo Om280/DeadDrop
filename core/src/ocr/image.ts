@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { createCanvas, loadImage, type Canvas, type Image } from '@napi-rs/canvas'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { SkipFile } from '../extract.ts'
-import type { RenderResult, RenderTask, Rgba } from './types.ts'
+import type { LayoutResult, RenderResult, RenderTask, Rgba } from './types.ts'
 
 export const MAX_PIXELS = 60_000_000
 const MAX_SIDE = 32_000 // Skia surfaces stop at 32767
@@ -172,18 +172,46 @@ export async function decodePage(doc: PDFDocumentProxy, p: number): Promise<{ im
   return { image: pixels(canvas), ...rest }
 }
 
+// The document last drawn from stays open: turning pages must not read and parse a large PDF each time. It is keyed by
+// size and time as well as path, so a changed file is read again; the child is stopped when idle, which frees it.
+let kept: { key: string; pdf: Pdf } | null = null
+
+async function keptPdf(path: string): Promise<Pdf> {
+  const s = await stat(path).catch((e: Error) => {
+    throw new SkipFile('Unreadable file: ' + e.message)
+  })
+  const key = `${path}|${s.size}|${s.mtimeMs}`
+  if (kept?.key !== key) {
+    await kept?.pdf.close().catch(() => {})
+    kept = null
+    kept = { key, pdf: await openPdf(path) }
+  }
+  return kept.pdf
+}
+
+/** shortcut: pages beyond MAX_PAGES are not listed; raise it if anyone reads longer books. */
+const MAX_PAGES = 3000
+
+export async function pdfLayout(path: string): Promise<LayoutResult> {
+  const { doc } = await keptPdf(path)
+  const pages: LayoutResult['pages'] = []
+  for (let p = 1; p <= Math.min(doc.numPages, MAX_PAGES); p++) {
+    const page = await doc.getPage(p)
+    const { width, height } = page.getViewport({ scale: 1 })
+    pages.push([width, height])
+    page.cleanup()
+  }
+  return { pages }
+}
+
 export async function renderPreview(task: RenderTask): Promise<RenderResult> {
-  const side = Math.min(2000, Math.max(64, Math.round(task.maxSide) || 64))
+  const side = Math.min(2600, Math.max(64, Math.round(task.maxSide) || 64))
   let canvas: Canvas, scale: number
   if (task.ext === 'pdf') {
-    const pdf = await openPdf(task.path)
-    try {
-      const p = task.page ?? 1
-      if (!Number.isInteger(p) || p < 1 || p > pdf.doc.numPages) throw new SkipFile('No such page')
-      ;({ canvas, scale } = await paintPage(pdf.doc, p, (w, h) => side / Math.max(w, h)))
-    } finally {
-      await pdf.close()
-    }
+    const pdf = await keptPdf(task.path)
+    const p = task.page ?? 1
+    if (!Number.isInteger(p) || p < 1 || p > pdf.doc.numPages) throw new SkipFile('No such page')
+    ;({ canvas, scale } = await paintPage(pdf.doc, p, (w, h) => side / Math.max(w, h)))
   } else if (IMAGE_EXTS.includes(task.ext)) {
     const image = await openImage(await readLimited(task.path))
     scale = Math.min(1, side / Math.max(image.width, image.height))

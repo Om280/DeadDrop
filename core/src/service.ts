@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { answer, type Generator } from './answer.ts'
 import { openDb, purgeDeleted, readStats, type Db } from './db.ts'
@@ -6,11 +7,12 @@ import { loadEmbedder, MODEL } from './embed.ts'
 import { addFolder, indexAll, listFolders, removeFolder, type Progress } from './indexer.ts'
 import { BGE_SMALL, installModel, modelDir, verifyModel } from './model.ts'
 import { ExtractPool } from './pool.ts'
+import { extract, readText } from './extract.ts'
 import { Jobs, LlmManager, type EngineFactory } from './llm/manager.ts'
 import type { Evidence } from './llm/synthesize.ts'
 import { checkFileSearch, checkUids, lookalikes, picturesLike, relatedFiles, searchFiles, similarFiles } from './filesearch.ts'
 import { search, VectorIndex } from './search.ts'
-import type { Embedder, IndexState } from './types.ts'
+import type { Embedder, FileFamily, IndexState } from './types.ts'
 import { FolderWatcher } from './watcher.ts'
 import { OcrHost } from './ocr/host.ts'
 import { OCR_DET, OCR_ID, OCR_REC } from './ocr/manifest.ts'
@@ -21,6 +23,10 @@ import { VISUAL, VISUAL_ID } from './visual/manifest.ts'
 import { visualIndex, visualPass, visualPending, visualVector } from './visualindex.ts'
 
 export const VERSION = '0.1.0'
+
+// Reading a text file in the app. shortcut: a longer file is cut off and says so; page it if people read bigger ones.
+const MAX_READ_BYTES = 20 * 1024 * 1024
+const MAX_READ_CHARS = 500_000
 
 type ModelState = { state: 'missing' | 'downloading' | 'loading' | 'ready' | 'error'; progress?: number; error?: string }
 
@@ -47,6 +53,8 @@ export class Core {
   /** Previews have their own process, so one never waits behind a page being read. */
   private previewHost: OcrHost
   private preview: AbortController | null = null
+  /** The reader's own child: it asks for one page at a time and keeps the document open between them. */
+  private readerHost: OcrHost
   /** Thumbnails have theirs too: a page of them must not delay the picture being looked at. */
   private thumbHost: OcrHost
   private thumbs = new Map<string, ReturnType<OcrHost['render']>>()
@@ -80,6 +88,7 @@ export class Core {
     const ocrHost = () => opts.ocrHost ?? new OcrHost({ models: { det: modelDir(this.modelRoot, OCR_DET), rec: modelDir(this.modelRoot, OCR_REC) } })
     this.ocrHost = ocrHost()
     this.previewHost = ocrHost()
+    this.readerHost = ocrHost()
     this.thumbHost = ocrHost()
     if (opts.ocrHost) this.ocr = { state: 'ready' }
     this.visualHost = opts.visualHost ?? new VisualHost({ modelDir: modelDir(this.modelRoot, VISUAL) })
@@ -292,7 +301,7 @@ export class Core {
     await this.running?.catch(() => {})
     await this.ocrRunning
     await this.visualRunning
-    await Promise.all([this.ocrHost.close(), this.previewHost.close(), this.thumbHost.close(), this.visualHost.close()])
+    await Promise.all([this.ocrHost.close(), this.previewHost.close(), this.readerHost.close(), this.thumbHost.close(), this.visualHost.close()])
     await this.pool?.close()
     this.db.close()
   }
@@ -370,6 +379,12 @@ export class Core {
   }
 
   /** The RPC surface. Every parameter is validated here: the caller is another process. */
+  private document(uid: unknown): { path: string; ext: string; family: string } {
+    const d = this.db.prepare('select path, ext, family from documents where uid = ?').get(checkUids([uid])[0]) as { path: string; ext: string; family: string } | undefined
+    if (!d) throw new Error('File is no longer indexed')
+    return d
+  }
+
   async handle(method: string, params: Record<string, unknown> = {}): Promise<unknown> {
     const str = (k: string) => {
       const v = params[k]
@@ -445,6 +460,32 @@ export class Core {
         this.preview?.abort() // only the file being looked at now is worth drawing
         this.preview = new AbortController()
         return this.previewHost.render({ path: d.path, ext: d.ext, page: page as number, maxSide: typeof params.maxSide === 'number' ? params.maxSide : 1200 }, this.preview.signal)
+      }
+      // Reading a file in the app: only indexed files, by uid. Nothing is cancelled; the reader asks for one thing at a time.
+      case 'files.pages': {
+        const d = this.document(params.uid)
+        if (d.ext !== 'pdf') throw new Error('This file has no pages')
+        return this.readerHost.layout({ path: d.path })
+      }
+      case 'files.page': {
+        const d = this.document(params.uid)
+        if (d.family !== 'image' && d.ext !== 'pdf') throw new Error('This file cannot be drawn')
+        const page = params.page === undefined ? 1 : params.page
+        if (!Number.isInteger(page) || (page as number) < 1) throw new Error('Invalid parameter: page')
+        return this.readerHost.render({ path: d.path, ext: d.ext, page: page as number, maxSide: typeof params.maxSide === 'number' ? params.maxSide : 1600 })
+      }
+      case 'files.text': {
+        const d = this.document(params.uid)
+        if (!['text', 'code', 'data'].includes(d.family) && d.ext !== 'docx') throw new Error('This file cannot be read here')
+        if ((await stat(d.path)).size > MAX_READ_BYTES) throw new Error('Too large to read here')
+        // The file as written; only a Word document has to be extracted, in a worker like when it is indexed.
+        let text: string
+        if (d.ext === 'docx') {
+          const task = { path: d.path, ext: d.ext, family: d.family as FileFamily }
+          const { sections } = this.pool ? await this.pool.run(task) : await extract(task.path, task.ext, task.family)
+          text = sections.map((x) => (x.heading && !x.text.startsWith(x.heading) ? `${x.heading}\n\n${x.text}` : x.text)).join('\n\n')
+        } else text = await readText(d.path)
+        return { text: text.slice(0, MAX_READ_CHARS), truncated: text.length > MAX_READ_CHARS }
       }
       case 'ocr.install':
         void this.installOcr()

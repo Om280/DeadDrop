@@ -18,6 +18,9 @@ const b = vi.hoisted(() => ({
   findLookalikes: vi.fn(),
   thumbnail: vi.fn(),
   sourcePreview: vi.fn(),
+  readerLayout: vi.fn(async () => ({ pages: [[595, 842], [595, 842], [595, 842]] as [number, number][] })),
+  readerPage: vi.fn(async () => ({ data: 'x', width: 10, height: 14, scale: 1 })),
+  readerText: vi.fn(async () => ({ text: '<b>not markup</b>', truncated: true })),
   search: vi.fn(),
   openFile: vi.fn(async () => {}),
   revealInFolder: vi.fn(async () => {}),
@@ -42,6 +45,9 @@ vi.mock('../../backend', () => ({
   thumbnail: b.thumbnail,
   findRegions: async () => [],
   sourcePreview: b.sourcePreview,
+  readerLayout: b.readerLayout,
+  readerPage: b.readerPage,
+  readerText: b.readerText,
   search: b.search,
   answer: async () => ({ status: 'unavailable', reason: 'browser' }),
   openFile: b.openFile,
@@ -907,5 +913,55 @@ describe('searching with a file', () => {
     await send({ type: 'drop', paths: ['C:\\a.pdf'] })
     fireEvent.keyDown(await screen.findByRole('button', { name: 'Back to search' }), { key: 'Escape' })
     expect(screen.queryByRole('button', { name: 'Back to search' })).toBeNull()
+  })
+})
+
+describe('reading a file in the app', () => {
+  const choose = async (f: FileResult) => {
+    b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([f], [], p.query))
+    render(<Controlled />)
+    typeInto('memory')
+    fireEvent.click(await screen.findByRole('option', { name: new RegExp(f.name.replace('.', '\.')) }))
+  }
+  const read = () => {
+    const button = screen.getByRole('button', { name: 'Read' })
+    button.focus()
+    fireEvent.click(button)
+    return button
+  }
+
+  it('opens at the matched page, and Escape closes it with the search and focus as they were', async () => {
+    await choose(file('book.pdf', { snippet: { text: 'shared memory', highlights: [], page: 2 } }))
+    const button = read()
+    const reader = screen.getByRole('dialog', { name: 'Reading book.pdf' })
+    await waitFor(() => expect(within(reader).getByRole('textbox', { name: 'Page' })).toHaveProperty('value', '2'))
+    expect(within(reader).getByText('of 3')).toBeTruthy()
+    await waitFor(() => expect(within(reader).getByRole('img', { name: 'book.pdf, page 2' })).toBeTruthy())
+    expect((b.readerPage.mock.calls[0] as unknown[]).slice(0, 2)).toEqual(['book.pdf', 2]) // the page being read first
+    await waitFor(() => expect(within(reader).getAllByRole('img')).toHaveLength(3)) // then its neighbours
+    const searches = b.searchFiles.mock.calls.length
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Search your files')).toHaveProperty('value', 'memory')
+    expect(screen.getByRole('option', { name: /book\.pdf/ }).getAttribute('aria-selected')).toBe('true')
+    await waitFor(() => expect(document.activeElement).toBe(button))
+    expect(b.searchFiles).toHaveBeenCalledTimes(searches)
+  })
+
+  it('shows a text file as written, never as markup', async () => {
+    await choose(file('notes.md', { ext: 'md', family: 'text' }))
+    read()
+    const reader = screen.getByRole('dialog')
+    expect(await within(reader).findByText('<b>not markup</b>')).toBeTruthy()
+    expect(within(reader).getByText(/Only the beginning/)).toBeTruthy()
+    expect(within(reader).queryByRole('textbox', { name: 'Page' })).toBeNull()
+    fireEvent.click(within(reader).getByRole('button', { name: 'Back' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('is not offered for what it cannot show', async () => {
+    await choose(file('song.mp3', { ext: 'mp3', family: 'audio', content: 'listed' }))
+    expect(screen.queryByRole('button', { name: 'Read' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy()
   })
 })

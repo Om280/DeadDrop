@@ -1,0 +1,114 @@
+/* The reader lies over the results and the detail; both stay mounted underneath. Motion: opacity and transform only. */
+.rd {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--sunken);
+  animation: fade-in var(--dur-2) var(--ease-out);
+}
+.rd-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+.rd-bar h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--t-body);
+  color: var(--ink);
+}
+.rd-page-of,
+.rd-page-of label,
+.rd-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+  font: var(--t-small);
+  color: var(--ink-2);
+}
+.rd-page-of input {
+  width: 4.5ch;
+  box-sizing: content-box;
+  padding: 2px var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.rd-zoom span {
+  min-width: 4ch;
+  text-align: center;
+}
+.rd-scroll {
+  position: relative; /* page offsets are measured from here */
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+}
+.rd-scroll:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+.rd-page {
+  display: grid;
+  place-items: center;
+  width: calc(min(100%, 56rem) * var(--zoom, 1));
+  margin: 0 auto var(--space-4);
+  overflow: hidden;
+  background: #fff; /* paper, in both themes: it is the page's own ground */
+}
+.rd-page > * {
+  grid-area: 1 / 1;
+}
+.rd-page img,
+.rd-page .src-pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none; /* the pane's preview is capped; a page being read is not */
+  background: none;
+}
+.rd-page .rd-note {
+  color: #555;
+}
+.rd-sheet {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: var(--space-6);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+.rd-sheet pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: var(--t-body);
+  color: var(--ink);
+  user-select: text;
+}
+.rd-note {
+  margin: var(--space-3) 0;
+  font: var(--t-small);
+  color: var(--ash);
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .rd-bar {
+    flex-wrap: wrap;
+  }
+}
