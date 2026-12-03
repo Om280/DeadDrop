@@ -11,7 +11,7 @@ process.on('message', (m: { id: number; kind: string; task: { path: string } }) 
   if (!m.task.path.includes('slow')) return void done()
   let ticks = 0
   const t = setInterval(() => {
-    if (++ticks < 5) return void process.send!({ id: m.id, progress: true })
+    if (++ticks < 15) return void process.send!({ id: m.id, progress: true })
     clearInterval(t)
     done()
   }, 200)
