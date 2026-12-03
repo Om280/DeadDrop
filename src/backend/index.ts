@@ -194,6 +194,11 @@ export function sourcePreview(uid: string, page: number): Promise<SourceImage> {
   return call<SourceImage>('files.preview', { uid, page, maxSide: 1600 })
 }
 
+/** Reading a file in the app: page sizes, one drawn page, or its text. */
+export const readerLayout = (uid: string) => call<{ pages: [number, number][] }>('files.pages', { uid })
+export const readerPage = (uid: string, page: number, maxSide: number) => call<SourceImage>('files.page', { uid, page, maxSide })
+export const readerText = (uid: string) => call<{ text: string; truncated: boolean }>('files.text', { uid })
+
 /** Files related by meaning, found after the fast results. Empty when no embedding model is loaded. */
 export async function searchFilesByMeaning(params: FileSearchParams): Promise<FileResult[]> {
   try {

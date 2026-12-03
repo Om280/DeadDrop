@@ -34,8 +34,17 @@ export interface RenderTask {
   path: string
   ext: string
   page?: number
-  /** Clamped to 64..2000. */
+  /** Clamped to 64..2600. */
   maxSide: number
+}
+
+export interface LayoutTask {
+  path: string
+}
+
+/** Each page of a PDF in its own units, so a reader can lay them out before drawing any. */
+export interface LayoutResult {
+  pages: [width: number, height: number][]
 }
 
 export interface RenderResult {

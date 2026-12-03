@@ -13,6 +13,7 @@ import { Highlighted } from '../search/Results'
 import { FOCUS_SEARCH_EVENT } from '../search/SearchField'
 import { usePreviewLayout } from '../search/usePreviewLayout'
 import { FileDetail } from './FileDetail'
+import { Reader, type Origin } from './Reader'
 import { combine, type Lead, copyPath, DATE_PRESETS, dateFilter, FAMILY_NAME, filterLabel, hasThumbnail, openBlocker, openPath, reasonLine, relativeDir, revealPath, withManual, type DatePreset } from './fileSearch'
 import { Thumbnail } from './Thumbnail'
 import { useCopied } from './useCopied'
@@ -120,12 +121,18 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
     }
   }, [input, filters, literal])
 
+  // The file open in the reader, over the results.
+  const [reading, setReading] = useState<{ file: FileResult; page: number; origin?: Origin } | null>(null)
   useEffect(() => {
     // Take focus on arrival, but never from a control the user is already using (the mode switch).
     if (!document.activeElement || document.activeElement === document.body) fieldRef.current?.focus()
     const focus = () => {
-      fieldRef.current?.focus()
-      fieldRef.current?.select()
+      setReading(null)
+      requestAnimationFrame(() => {
+        // after the reader has let go of the field
+        fieldRef.current?.focus()
+        fieldRef.current?.select()
+      })
     }
     addEventListener(FOCUS_SEARCH_EVENT, focus)
     return () => removeEventListener(FOCUS_SEARCH_EVENT, focus)
@@ -145,6 +152,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const { dropped, over, choose, clear } = useDropped(() => {
     setSelectedId(null)
     setViewing(null)
+    setReading(null)
     fieldRef.current?.focus()
   })
   const found = useMemo(() => (dropped?.result ? droppedRows(dropped.result) : null), [dropped])
@@ -599,6 +607,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       {selected && layout.docked && <div className="ws-resize" {...layout.handle} />}
       {selected && (
         <FileDetail
+          onRead={(page, origin) => setReading({ file: selected, page, origin })}
           file={selected}
           query={dropped ? '' : (response?.query ?? '')}
           onClose={closeDetail}
@@ -606,6 +615,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
           back={selected === current ? undefined : { name: current.name, go: () => setViewing(null) }}
         />
       )}
+      {reading && <Reader key={reading.file.documentId} file={reading.file} query={query} page={reading.page} origin={reading.origin} onClose={() => setReading(null)} />}
     </div>
   )
 }

@@ -66,12 +66,13 @@ export function useLeave<T extends HTMLElement>(to: string, duration: number, al
     if (alone) host.querySelectorAll(':scope > [data-leaving]').forEach((e) => e.remove())
     return () => {
       const at = el.getBoundingClientRect()
-      const scrolled = el.querySelector('.preview-scroll')?.scrollTop ?? 0
+      const keeps = '.preview-scroll, [data-keep-scroll]'
+      const scrolled = el.querySelector(keeps)?.scrollTop ?? 0
       // Still connected: React is only re-running effects (StrictMode). Host gone: the whole view went.
       queueMicrotask(() => {
         if (el.isConnected || !host.isConnected) return
         const copy = leave(el, at, host, to, duration)
-        copy?.querySelector('.preview-scroll')?.scrollTo?.(0, scrolled)
+        copy?.querySelector(keeps)?.scrollTo?.(0, scrolled)
       })
     }
   }, [to, duration, alone])

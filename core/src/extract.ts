@@ -15,7 +15,7 @@ export async function extract(path: string, ext: string, family: FileFamily): Pr
   return { sections: [{ text, source: 'text' }] }
 }
 
-async function readText(path: string): Promise<string> {
+export async function readText(path: string): Promise<string> {
   const buf = await readFile(path)
   if (buf.subarray(0, 8000).includes(0)) throw new SkipFile('Binary content')
   return buf.toString('utf8').replace(/^﻿/, '').replace(/\r\n?/g, '\n')

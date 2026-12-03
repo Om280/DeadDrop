@@ -132,6 +132,9 @@ export const copyPath = (path: string) =>
 
 /** What the core can draw a thumbnail of (IMAGE_EXTS in core/src/ocr/image.ts). */
 export const hasThumbnail = (f: FileResult) => ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'avif'].includes(f.ext)
+/** What the reader can show: PDF pages, pictures, and anything that is text. */
+export const canRead = (f: FileResult) => f.ext === 'pdf' || f.ext === 'docx' || hasThumbnail(f) || ['text', 'code', 'data'].includes(f.family)
+
 /** Formats the core can draw. Others simply have no picture here. */
 export const hasPreview = (f: FileResult) => ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif', 'pdf'].includes(f.ext)
 

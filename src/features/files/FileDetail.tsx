@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Check, Copy, FolderOpen } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, BookOpen, Check, Copy, FolderOpen } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { isDesktop } from '../../backend'
 import type { FileResult, SimilarFilesResult } from '../../backend/types'
@@ -7,8 +7,9 @@ import { formatBytes, formatDate } from '../../lib/format'
 import { useNow } from '../../lib/useNow'
 import { turn } from '../../styles/motion'
 import { Pane } from '../preview/Pane'
+import type { Origin } from './Reader'
 import { Highlighted } from '../search/Results'
-import { FAMILY_NAME, hasPreview, openBlocker, openPath, reasonLine, revealPath } from './fileSearch'
+import { canRead, FAMILY_NAME, hasPreview, openBlocker, openPath, reasonLine, revealPath } from './fileSearch'
 import { SimilarFiles } from './SimilarFiles'
 import { SourcePreview } from './SourcePreview'
 import { useCopied } from './useCopied'
@@ -23,7 +24,7 @@ const CONTENT_STATE = {
 
 /** Detail beside the list: why it matched, the original picture or page, what is known, and the file actions. */
 /** `back` returns to the listed file after following one of its similar files. */
-export function FileDetail({ file, query, onClose, onView, back }: { file: FileResult; query: string; onClose: () => void; onView: (f: FileResult) => void; back?: { name: string; go: () => void } }) {
+export function FileDetail({ file, query, onClose, onView, back, onRead }: { file: FileResult; query: string; onClose: () => void; onView: (f: FileResult) => void; back?: { name: string; go: () => void }; onRead: (page: number, origin?: Origin) => void }) {
   const now = useNow()
   const whyId = useId()
   const blocker = openBlocker(file.path)
@@ -45,6 +46,16 @@ export function FileDetail({ file, query, onClose, onView, back }: { file: FileR
     turn(scrollRef.current, step.current)
     step.current = 0
   }, [file.documentId])
+  // Opens at the page shown here, growing out of that picture when it is on screen.
+  const read = () => {
+    const figure = scrollRef.current?.querySelector<HTMLElement>('.src-fig')
+    const picture = figure?.querySelector('.src-pic')
+    const box = picture?.getBoundingClientRect()
+    const src = picture?.querySelector('image')?.getAttribute('href')
+    const seen = box && box.height > 0 && box.bottom > 0 && box.top < innerHeight
+    onRead(Number(figure?.dataset.shown) || file.snippet?.page || 1, seen && src ? { box, src } : undefined)
+  }
+  const readable = canRead(file)
   const view = (kind: 'files' | 'pictures') => (f: FileResult) => {
     if (!away) followed.current = `${kind}:${f.uid}`
     step.current = 1
@@ -62,7 +73,12 @@ export function FileDetail({ file, query, onClose, onView, back }: { file: FileR
       titleRef={titleRef}
       actions={
         <>
-          <Button variant="primary" size="sm" icon={<ArrowUpRight />} onClick={() => void openPath(file.path)} disabled={!!blocker} aria-describedby={blocker ? whyId : undefined}>
+          {readable && (
+            <Button variant="primary" size="sm" icon={<BookOpen />} onClick={read}>
+              Read
+            </Button>
+          )}
+          <Button variant={readable ? 'ghost' : 'primary'} size="sm" icon={<ArrowUpRight />} onClick={() => void openPath(file.path)} disabled={!!blocker} aria-describedby={blocker ? whyId : undefined}>
             Open
           </Button>
           <Button variant="ghost" size="sm" icon={<FolderOpen />} onClick={() => void revealPath(file.path)} disabled={!isDesktop}>
@@ -112,7 +128,7 @@ export function FileDetail({ file, query, onClose, onView, back }: { file: FileR
             )}
           </section>
         )}
-        {hasPreview(file) && <SourcePreview file={file} query={query} />}
+        {hasPreview(file) && <SourcePreview file={file} query={query} onRead={read} />}
         <section className="preview-section">
           <h3>Details</h3>
           <dl className="meta">
