@@ -4,16 +4,23 @@
  *   node core/scripts/smoke.ts <node-binary> <path-to-main.ts> [verified-model-root]
  * With a model root it also requires every passage to be embedded and a meaning-only query to work,
  * which exercises onnxruntime-node from the staged or installed files.
+ * The language-model engine is started too (no model needed): it reads files of its own that pruning could drop.
  */
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { writeCorpus } from '../test/corpus.ts'
 
 const [nodeBin, mainTs, modelRoot] = process.argv.slice(2)
 if (!nodeBin || !mainTs) throw new Error('usage: smoke.ts <node-binary> <main.ts>')
+execFileSync(resolve(nodeBin), ['--input-type=module', '-e', "const { getLlama } = await import('node-llama-cpp'); await (await getLlama({ gpu: false, build: 'never', progressLogs: false })).dispose()"], {
+  cwd: dirname(dirname(resolve(mainTs))),
+  stdio: 'inherit',
+  timeout: 60_000,
+})
+console.error('smoke: language engine OK')
 const dir = mkdtempSync(join(tmpdir(), 'deaddrop-smoke-'))
 await writeCorpus(join(dir, 'files'))
 if (modelRoot) cpSync(modelRoot, join(dir, 'data', 'models'), { recursive: true })
