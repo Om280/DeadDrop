@@ -263,6 +263,11 @@ describe('file search', () => {
   it('filters by type, extension, folder path, folder name and date', () => {
     expect(names(find(db, '', [{ kind: 'type', value: 'image' }])).sort()).toEqual(['Screenshot 12.png', 'cat.jpg'])
     expect(names(find(db, '', [{ kind: 'ext', value: 'XLSX' }]))).toEqual(['invoice.xlsx'])
+    // several types: any of them; `limit` says how many come back, and whether more exist
+    expect(names(find(db, '', [{ kind: 'type', value: 'image' }, { kind: 'type', value: 'code' }])).sort()).toEqual(['Screenshot 12.png', 'cat.jpg', 'my_plan.py'])
+    const two = searchFiles(db, { query: '', filters: [{ kind: 'type', value: 'image' }, { kind: 'type', value: 'code' }], limit: 2 })
+    expect(two.results).toHaveLength(2)
+    expect(two.truncated).toBe(true)
     expect(names(find(db, '', [{ kind: 'folder', value: join(root, 'Maths') }])).sort()).toEqual(['heat-notes.txt', 'my_plan.py', 'wave.md'])
     expect(names(find(db, '', [{ kind: 'folder', value: join(root, 'Math') }]))).toEqual([]) // not a path prefix
     expect(names(find(db, 'code files in maths folder'))).toEqual(['my_plan.py'])
@@ -328,7 +333,7 @@ describe('no model needed', () => {
 
   it('rejects malformed parameters', async () => {
     const core = open.at(-1) as Core
-    for (const p of [{}, { query: 5 }, { query: 'a', filters: 'x' }, { query: 'a', filters: [{ kind: 'nope' }] }, { query: 'a', filters: [{ kind: 'type', value: 'virus' }] }, { query: 'a', filters: [{ kind: 'date', after: NaN }] }, { query: 'a', literal: [1] }, { query: 'a\0' }])
+    for (const p of [{}, { query: 5 }, { query: 'a', filters: 'x' }, { query: 'a', filters: [{ kind: 'nope' }] }, { query: 'a', filters: [{ kind: 'type', value: 'virus' }] }, { query: 'a', filters: [{ kind: 'date', after: NaN }] }, { query: 'a', literal: [1] }, { query: 'a\0' }, { query: 'a', limit: 'x' }])
       await expect(core.handle('files.search', p), JSON.stringify(p)).rejects.toThrow(/Invalid parameter/)
   })
 

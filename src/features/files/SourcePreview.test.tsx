@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FileResult, RegionPage } from '../../backend/types'
 
 const b = vi.hoisted(() => ({ findRegions: vi.fn(), sourcePreview: vi.fn(), ocr: 'ready' }))
-vi.mock('../../backend', () => ({ isDesktop: true, checkOpen: () => ({ ok: true }), findRegions: b.findRegions, sourcePreview: b.sourcePreview }))
+vi.mock('../../backend', () => ({ isDesktop: true, checkOpen: () => ({ ok: true }), findRegions: b.findRegions, sourcePreview: b.sourcePreview, readerLayout: async () => ({ pages: [] }) }))
 vi.mock('../library/folders', () => ({ useCoreStatus: () => ({ ocr: { state: b.ocr } }) }))
 const { SourcePreview } = await import('./SourcePreview')
 const { around, hasPreview, reasonLine } = await import('./fileSearch')

@@ -37,7 +37,8 @@ const focusVisible = (el: Element) => {
   }
 }
 
-export function FilesSearch({ input, setInput }: { input: string; setInput: (v: string) => void }) {
+/** `base`: the Library's own filters (a type, a date), kept out of the filter tokens and under the user's. */
+export function FilesSearch({ input, setInput, base, heading }: { input: string; setInput: (v: string) => void; base?: FileFilter[]; heading?: string }) {
   const folders = useFolders()
   const layout = usePreviewLayout()
   const uid = useId()
@@ -48,6 +49,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   const [related, setRelated] = useState<FileResult[] | null>([]) // null: the meaning search has not answered yet
   const [pictures, setPictures] = useState<FileResult[] | null>([]) // null: the picture search has not answered yet
   const [lead, setLead] = useState<Lead>('both')
+  const [limit, setLimit] = useState(100)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const fieldRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -59,9 +61,10 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   // Live search: the previous results stay up until the next response lands; a per-run flag drops stale ones.
   useEffect(() => {
     let stale = false // set by cleanup: any newer query or unmount invalidates this run
-    const params = { query: input, filters, literal }
+    const sent = base ? [...base.filter((b) => !filters.some((f) => f.kind === b.kind)), ...filters] : filters
+    const params = { query: input, filters: sent, literal }
     const timer = setTimeout(async () => {
-      const r = await searchFiles(params)
+      const r = await searchFiles(base ? { ...params, limit } : params) // the Library lists more than a search shows
       if (stale) return
       const show = (more: FileResult[] | null) => {
         setResponse({ ...r, query: input })
@@ -119,7 +122,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
       clearTimeout(timer)
       stale = true
     }
-  }, [input, filters, literal])
+  }, [input, filters, literal, base, limit])
 
   // The file open in the reader, over the results.
   const [reading, setReading] = useState<{ file: FileResult; page: number; origin?: Origin } | null>(null)
@@ -353,7 +356,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
   let headline = announce
   let body
   let waiting = false
-  const resting = (!response || !!ok) && !query && tokens.length === 0
+  const resting = (!response || !!ok) && !query && tokens.length === 0 && !base
   if (!response) {
     body = <Skeleton />
   } else if (response.status === 'unavailable') {
@@ -417,11 +420,16 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
                 {strong.map(row)}
               </div>
             ) : (
-              group('recent', 'Recent files', strong)
+              group('recent', heading ?? 'Recent files', strong)
             ))}
           {weak.length > 0 && group('weak', 'Weaker matches', weak)}
           {likely.length > 0 && group('likely', 'Also likely', likely)}
         </div>
+        {base && ok?.truncated && limit < 1000 && ( // shortcut: the Library lists at most 1000 files; paging by offset if that is not enough
+          <Button size="sm" className="fs-more" onClick={() => setLimit((n) => Math.min(1000, n + 200))}>
+            Show more files
+          </Button>
+        )}
         {/* What the keys do while the list has focus. The keys and the detail panel are the accessible route; this is a reminder. */}
         <div className="fs-keys" aria-hidden="true">
           <span>
@@ -542,6 +550,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
               Search with a file…
             </Button>
           )}
+          {!base?.some((b) => b.kind === 'type') && (
           <label className="fs-select">
             <span className="sr-only">Type</span>
             <select value={typeValue} onChange={(e) => setKind('type', e.target.value ? { kind: 'type', value: e.target.value as FileFamily } : null)}>
@@ -553,6 +562,8 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
               ))}
             </select>
           </label>
+          )}
+          {!base?.some((b) => b.kind === 'date') && (
           <label className="fs-select">
             <span className="sr-only">Date</span>
             <select
@@ -573,6 +584,7 @@ export function FilesSearch({ input, setInput }: { input: string; setInput: (v: 
               ))}
             </select>
           </label>
+          )}
           <label className="fs-select">
             <span className="sr-only">Folder</span>
             <select value={folderValue} onChange={(e) => setKind('folder', e.target.value ? { kind: 'folder', value: e.target.value } : null)}>

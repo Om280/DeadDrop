@@ -916,6 +916,21 @@ describe('searching with a file', () => {
   })
 })
 
+describe('the Library', () => {
+  it('lists the files of a type with no words typed, and asks for more when there are more', async () => {
+    const { LibraryView } = await import('../library/LibraryView')
+    b.searchFiles.mockImplementation(async () => ({ ...ok([file('a.pdf'), file('b.docx', { ext: 'docx', family: 'document' })]), truncated: true }))
+    render(<LibraryView filter="documents" />)
+    expect(await screen.findByRole('option', { name: /a\.pdf/ })).toBeTruthy()
+    const types = (lastCall().filters ?? []).map((f) => (f.kind === 'type' ? f.value : f.kind))
+    expect(types).toEqual(['pdf', 'document', 'text', 'presentation'])
+    expect(lastCall().query).toBe('')
+    expect(lastCall().limit).toBe(100)
+    fireEvent.click(screen.getByRole('button', { name: 'Show more files' }))
+    await waitFor(() => expect(lastCall().limit).toBe(300))
+  })
+})
+
 describe('reading a file in the app', () => {
   const choose = async (f: FileResult) => {
     b.searchFiles.mockImplementation(async (p: FileSearchParams) => ok([f], [], p.query))
@@ -929,6 +944,16 @@ describe('reading a file in the app', () => {
     fireEvent.click(button)
     return button
   }
+
+  it('turns the pages of a PDF in the panel, without opening the reader', async () => {
+    await choose(file('book.pdf', { snippet: { text: 'shared memory', highlights: [], page: 2 } }))
+    expect(await screen.findByText('Page 2 of 3')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await waitFor(() => expect(screen.getByText('Page 3 of 3')).toBeTruthy())
+    expect(b.sourcePreview).toHaveBeenLastCalledWith('book.pdf', 3)
+    expect(screen.getByRole('button', { name: 'Next page' })).toHaveProperty('disabled', true)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 
   it('opens at the matched page, and Escape closes it with the search and focus as they were', async () => {
     await choose(file('book.pdf', { snippet: { text: 'shared memory', highlights: [], page: 2 } }))
