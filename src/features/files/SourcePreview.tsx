@@ -1,6 +1,8 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
-import { findRegions, sourcePreview } from '../../backend'
+import { findRegions, readerLayout, sourcePreview } from '../../backend'
 import type { FileResult, RegionPage, SourceImage } from '../../backend/types'
+import { IconButton } from '../../components/ui'
 import { useCoreStatus } from '../library/folders'
 import { around, type Box } from './fileSearch'
 
@@ -14,24 +16,37 @@ export function SourcePreview({ file, query, onRead }: { file: FileResult; query
   const ocr = useCoreStatus()?.ocr?.state
   const [image, setImage] = useState<SourceImage | null | 'failed'>(null)
   const [found, setFound] = useState<RegionPage | null>(null)
+  const [shown, setShown] = useState<number | null>(null) // the page drawn
+  const [turned, setTurned] = useState<number | null>(null) // a page chosen with the arrows, instead of the matched one
+  const [count, setCount] = useState(0) // pages in the file, once known
+  useEffect(() => setTurned(null), [file.uid, file.snippet?.page, query])
+  useEffect(() => {
+    let gone = false
+    setCount(0)
+    if (file.ext === 'pdf') readerLayout(file.uid).then((r) => !gone && setCount(r.pages.length), () => {})
+    return () => {
+      gone = true
+    }
+  }, [file.uid, file.ext])
   useEffect(() => {
     let gone = false
     const timer = setTimeout(async () => {
       const pages = await findRegions(file.uid, query).catch(() => [])
-      const at = file.snippet?.page ?? best(pages) ?? 1
+      const at = turned ?? file.snippet?.page ?? best(pages) ?? 1
       const drawn = await sourcePreview(file.uid, at).catch(() => 'failed' as const)
       if (gone) return
       setFound(pages.find((p) => p.page === at) ?? null)
+      setShown(at)
       setImage(drawn)
-    }, SETTLE_MS)
+    }, turned ? 0 : SETTLE_MS)
     return () => {
       gone = true
       clearTimeout(timer)
     }
-  }, [file.uid, file.snippet?.page, query])
+  }, [file.uid, file.snippet?.page, query, turned])
 
   const matches = (found?.regions.filter((r) => r.match) ?? []).sort((a, b) => b.match - a.match) // the line with most of the words first
-  const number = found?.page ?? file.snippet?.page ?? 1
+  const number = shown ?? file.snippet?.page ?? 1
   const page = file.ext === 'pdf' ? `Page ${number}` : ''
   const unread = file.family === 'image' && file.content === 'skipped'
   return (
@@ -49,7 +64,22 @@ export function SourcePreview({ file, query, onRead }: { file: FileResult; query
           </>
         )}
         <figcaption className="src-note">
-          {page && <span className="mono">{page}</span>}
+          {page &&
+            (count > 1 ? (
+              <span className="src-turn">
+                <IconButton label="Previous page" disabled={number <= 1} onClick={() => setTurned(number - 1)}>
+                  <ChevronLeft />
+                </IconButton>
+                <span className="mono">
+                  {page} of {count}
+                </span>
+                <IconButton label="Next page" disabled={number >= count} onClick={() => setTurned(number + 1)}>
+                  <ChevronRight />
+                </IconButton>
+              </span>
+            ) : (
+              <span className="mono">{page}</span>
+            ))}
           {matches.length > 0 && (
             <span>
               {image === 'failed' ? 'Text recognised' : 'Outlined text was recognised'} in the {file.ext === 'pdf' ? 'scan' : 'image'}, so it may contain mistakes:

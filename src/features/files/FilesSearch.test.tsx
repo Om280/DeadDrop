@@ -945,6 +945,16 @@ describe('reading a file in the app', () => {
     return button
   }
 
+  it('turns the pages of a PDF in the panel, without opening the reader', async () => {
+    await choose(file('book.pdf', { snippet: { text: 'shared memory', highlights: [], page: 2 } }))
+    expect(await screen.findByText('Page 2 of 3')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await waitFor(() => expect(screen.getByText('Page 3 of 3')).toBeTruthy())
+    expect(b.sourcePreview).toHaveBeenLastCalledWith('book.pdf', 3)
+    expect(screen.getByRole('button', { name: 'Next page' })).toHaveProperty('disabled', true)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('opens at the matched page, and Escape closes it with the search and focus as they were', async () => {
     await choose(file('book.pdf', { snippet: { text: 'shared memory', highlights: [], page: 2 } }))
     const button = read()

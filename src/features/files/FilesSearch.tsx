@@ -425,7 +425,7 @@ export function FilesSearch({ input, setInput, base, heading }: { input: string;
           {weak.length > 0 && group('weak', 'Weaker matches', weak)}
           {likely.length > 0 && group('likely', 'Also likely', likely)}
         </div>
-        {base && ok?.truncated && limit < 1000 && (
+        {base && ok?.truncated && limit < 1000 && ( // shortcut: the Library lists at most 1000 files; paging by offset if that is not enough
           <Button size="sm" className="fs-more" onClick={() => setLimit((n) => Math.min(1000, n + 200))}>
             Show more files
           </Button>
