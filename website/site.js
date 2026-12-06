@@ -18,6 +18,9 @@ const words = $$('.wd')
 const bar = $('.progress i')
 const nav = $('.nav')
 const heroWin = $('[data-hero-window]')
+const hero = $('[data-hero]')
+const heroCopy = $('.hero-copy')
+const glowA = $('.glow.a')
 const statement = $('[data-statement]')
 const story = $('[data-story]')
 const chapters = $$('.chapter')
@@ -38,10 +41,14 @@ function frame() {
   nav.classList.toggle('is-scrolled', scrollY > 24)
   if (reduce) return
 
-  // The window under the headline rises as the page goes up.
-  if (heroWin && scrollY < innerHeight * 1.2) {
-    const p = clamp(scrollY / innerHeight)
-    heroWin.style.transform = `translate3d(0, ${(-p * 9).toFixed(2)}vh, 0) scale(${(1 + p * 0.035).toFixed(4)})`
+  // Scroll scene: the headline lifts and fades, the window starts tipped back, rises and flattens to fill the screen.
+  if (hero && wide.matches) {
+    const p = clamp(along(hero))
+    const e = 1 - Math.pow(1 - p, 3)
+    heroCopy.style.opacity = (1 - clamp(p * 2.2)).toFixed(3)
+    heroCopy.style.transform = `translate3d(0, ${(-p * 90).toFixed(1)}px, 0)`
+    heroWin.style.transform = `translate3d(0, ${(-e * 46).toFixed(2)}vh, 0) rotateX(${((1 - e) * 16).toFixed(2)}deg) scale(${(0.94 + e * 0.1).toFixed(4)})`
+    glowA.style.opacity = (0.5 + p * 0.5).toFixed(2)
   }
   if (!wide.matches) return
 
