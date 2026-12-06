@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeadDrop: search your files by what is inside them, on your own computer</title>
+  <meta name="description" content="DeadDrop reads your documents, scans and pictures on your Windows PC and finds them by words or by meaning. Everything stays on your computer.">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="theme-color" content="#1b1c1e">
+  <meta property="og:title" content="DeadDrop: search your files by what is inside them">
+  <meta property="og:description" content="Local file search for Windows. Words, meaning, scans and pictures. Nothing leaves your computer.">
+  <meta property="og:image" content="img/search.webp">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/newsreader-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="progress" aria-hidden="true"><i></i></div>
+  <div class="spot" aria-hidden="true"></div>
+  <canvas class="trail" aria-hidden="true"></canvas>
+  <div class="cur" aria-hidden="true"><i class="ring"></i><i class="dot"></i><b class="lab mono"></b></div>
+
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="DeadDrop, back to the top">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/><rect x="13" y="13" width="5" height="5" fill="var(--signal)"/></svg>
+      <span>DEADDROP</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <a class="btn btn-small" href="#download">Download</a>
+  </header>
+
+  <main id="main">
+    <!-- 1. Hero: the first screen says what it is and shows the real app -->
+    <section class="hero" id="top" data-enter data-hero>
+     <div class="hero-sticky">
+      <i class="glow a" aria-hidden="true"></i><i class="glow b" aria-hidden="true"></i>
+      <div class="wrap hero-copy">
+        <p class="kicker mono">Local file search for Windows</p>
+        <h1><span class="w">Find</span> <span class="w">any</span> <span class="w">file</span> <span class="w">by</span> <span class="w">what</span> <span class="w">is</span> <span class="w"><em>inside</em></span> <span class="w">it.</span></h1>
+        <p class="lede">DeadDrop reads your documents, scans and pictures on your own computer, then finds them by the words you remember or by what they mean.</p>
+        <div class="actions">
+          <a class="btn" href="#download">Download for Windows</a>
+          <a class="btn btn-ghost" href="#how">See how it works</a>
+        </div>
+        <p class="fact mono">Works offline. Nothing is uploaded.</p>
+      </div>
+      <div class="hero-window" data-hero-window>
+        <div class="window"><img src="img/search.webp" width="1600" height="1000" alt="DeadDrop searching “shared memory”: matching files are listed with the passage that matched, and the PDF page is shown on the right with the words marked."></div>
+      </div>
+     </div>
+    </section>
+
+    <div class="marquee" aria-hidden="true"><div><span>Search by words</span><span>Search by meaning</span><span>Scans and pictures</span><span>Reads PDFs in place</span><span>Cited answers</span><span>Runs offline</span><span>No account</span><span>No telemetry</span><span>Search by words</span><span>Search by meaning</span><span>Scans and pictures</span><span>Reads PDFs in place</span><span>Cited answers</span><span>Runs offline</span><span>No account</span><span>No telemetry</span></div></div>
+    <!-- 2. One idea, set large, read word by word as it scrolls -->
+    <section class="statement" data-statement>
+      <div class="pin">
+        <div class="wrap">
+          <p class="big" data-words>Your files already hold the answer. They are just hard to find when all you remember is a sentence, a number or a picture.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. How it works: a pinned window, four chapters -->
+    <section class="story" id="how" data-story>
+      <div class="story-pin">
+        <div class="wrap story-grid">
+          <div class="story-text">
+            <p class="kicker mono">How it works</p>
+            <ol class="chapters">
+              <li class="chapter is-on" data-chapter="0">
+                <span class="num mono">01</span>
+                <h2>Search by the words you remember.</h2>
+                <p>Type a name, a phrase or a few words from inside a file. Each result shows the page and the passage that matched, with your words marked.</p>
+              </li>
+              <li class="chapter" data-chapter="1">
+                <span class="num mono">02</span>
+                <h2>Or by what the file means.</h2>
+                <p>Ask in your own words. DeadDrop also lists files that say the same thing in different words, and says plainly why each one is there.</p>
+              </li>
+              <li class="chapter" data-chapter="2">
+                <span class="num mono">03</span>
+                <h2>Read it right where you found it.</h2>
+                <p>Open a PDF, a scan or a picture inside the app and scroll through its pages. Text in scans and screenshots is read too.</p>
+              </li>
+              <li class="chapter" data-chapter="3">
+                <span class="num mono">04</span>
+                <h2>Ask your files a question.</h2>
+                <p>A language model that runs on your PC writes an answer from your own documents. Every claim names the file it came from, and unsupported claims are removed.</p>
+              </li>
+            </ol>
+          </div>
+          <div class="story-shot">
+            <div class="window stack">
+              <img class="is-on" src="img/search.webp" width="1600" height="1000" alt="Search results listing the passages that matched the words “shared memory”.">
+              <img src="img/meaning.webp" width="1600" height="1000" alt="A search for “how do two programs exchange data” listing files that mean the same thing, each with the reason it was found." loading="lazy">
+              <img src="img/reader.webp" width="1600" height="1000" alt="The reader showing a PDF page inside DeadDrop." loading="lazy">
+              <img src="img/research.webp" width="1200" height="1000" alt="A written answer with each claim labelled stated or inferred and tied to a numbered source." loading="lazy">
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Privacy, on the one light ground -->
+    <section class="privacy" id="privacy">
+      <div class="wrap privacy-grid">
+        <div>
+          <p class="kicker mono">Privacy</p>
+          <h2>Nothing leaves this computer.</h2>
+          <p class="lede">DeadDrop has no account, no cloud service and no analytics. Your files are read here, the index is kept here and the models run here.</p>
+        </div>
+        <ul class="facts">
+          <li><span class="mono">No cloud AI</span><p>Search, reading and answers all run on your own processor or graphics card.</p></li>
+          <li><span class="mono">No telemetry</span><p>It does not report what you search for, what you open or that you opened it.</p></li>
+          <li><span class="mono">No surprise downloads</span><p>Models are fetched only when you press the button, and checked against a fixed fingerprint.</p></li>
+        </ul>
+      </div>
+      <svg class="flow" viewBox="0 0 900 120" role="img" aria-label="Files go into DeadDrop on your computer. The line to the internet is cut." >
+        <g fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="20" y="30" width="150" height="60"/>
+          <rect x="360" y="30" width="180" height="60"/>
+          <path d="M170 60h190" class="pulse"/>
+          <path d="M540 60h130" stroke-dasharray="4 6" opacity=".5"/>
+          <path d="M700 40l40 40m0-40l-40 40" stroke="var(--signal)" stroke-width="2.5"/>
+          <path d="M770 60h110" stroke-dasharray="4 6" opacity=".5"/>
+        </g>
+        <g font-family="Geist Mono, monospace" font-size="14" fill="currentColor"><text x="95" y="66" text-anchor="middle">YOUR FILES</text><text x="450" y="66" text-anchor="middle">DEADDROP</text><text x="826" y="104" text-anchor="middle" opacity=".6">THE INTERNET</text></g>
+      </svg>
+    </section>
+
+    <!-- 5. Measured numbers -->
+    <section class="numbers">
+      <div class="wrap numbers-grid">
+        <div><p class="n mono"><span data-count="100000">100,000</span></p><h3>pictures searched in about a tenth of a second.</h3><p class="note">Measured on the author's laptop.</p></div>
+        <div><p class="n mono"><span data-count="20" data-suffix=" s">20 s</span></p><h3>to write a cited answer from your documents.</h3><p class="note">Phi-3.5 mini on a laptop graphics card.</p></div>
+        <div><p class="n mono"><span data-count="0">0</span></p><h3>bytes uploaded, ever.</h3><p class="note">There is nothing to upload to.</p></div>
+      </div>
+    </section>
+
+    <!-- 6. Library -->
+    <section class="library">
+      <div class="wrap library-grid">
+        <div class="library-text">
+          <p class="kicker mono">Library</p>
+          <h2>Browse everything it has read.</h2>
+          <p class="lede">Pick a type: documents, images, code or what changed recently. Open any file in the reader, or turn the pages of a PDF in the side panel without leaving the list.</p>
+          <ul class="ticks">
+            <li>PDF, Word, Markdown and text</li>
+            <li>Source code and spreadsheets saved as CSV</li>
+            <li>JPG and PNG, searched by their text and by what they show</li>
+          </ul>
+        </div>
+        <div class="window"><img src="img/library.webp" width="1600" height="1000" alt="The Library listing documents, with a PDF selected and its first page shown beside the list." loading="lazy"></div>
+      </div>
+    </section>
+
+    <!-- 7. Download -->
+    <section class="download" id="download">
+      <div class="wrap download-grid">
+        <div>
+          <h2>Get DeadDrop for Windows.</h2>
+          <p class="lede">Version 0.1, an early build. Windows 10 or 11, 64-bit. A graphics card makes answers faster but is not needed.</p>
+          <div class="actions">
+            <a class="btn" href="https://github.com/Om280/DeadDrop/releases/latest">Download the installer</a>
+            <a class="btn btn-ghost" href="#faq">Read the questions first</a>
+          </div>
+        </div>
+        <dl class="specs">
+          <div><dt class="mono">System</dt><dd>Windows 10 or 11, 64-bit</dd></div>
+          <div><dt class="mono">Memory</dt><dd>8 GB or more recommended</dd></div>
+          <div><dt class="mono">Optional models</dt><dd>1 to 5 GB each, downloaded only when you choose</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- 8. Questions -->
+    <section class="faq" id="faq">
+      <div class="wrap faq-grid">
+        <h2>Questions.</h2>
+        <div class="qa">
+          <details open><summary>Does anything get sent over the internet?</summary><p>No. Reading, searching and answering all happen on your computer. The only network use is downloading a model, and only when you start it.</p></details>
+          <details><summary>Which files can it read?</summary><p>PDF, Word, Markdown, plain text, CSV, source code and pictures. Scanned pages and screenshots are read with on-device text recognition.</p></details>
+          <details><summary>Do I need a graphics card?</summary><p>No. Search is fast on any recent processor. The language model answers faster on a graphics card with 6 GB or more.</p></details>
+          <details><summary>Does it change or move my files?</summary><p>No. It only reads them. Your folders stay exactly as they are.</p></details>
+          <details><summary>Is there a Mac or Linux version?</summary><p>Not yet. DeadDrop is Windows only for now.</p></details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-grid">
+      <a class="brand" href="#top" aria-label="DeadDrop, back to the top">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/><rect x="13" y="13" width="5" height="5" fill="var(--signal)"/></svg>
+        <span>DEADDROP</span>
+      </a>
+      <p class="mono">Local only. Offline. © 2026 DeadDrop.</p>
+    </div>
+  </footer>
+  <script src="site.js" defer></script>
+</body>
+</html>

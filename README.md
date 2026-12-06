@@ -1,31 +1,46 @@
+<p align="center">
+  <img src="website/img/search.webp" alt="DeadDrop searching “shared memory”: matching files with the passage that matched, and the PDF page beside them" width="900">
+</p>
+
 # DeadDrop
 
-**Find anything. Even when you can't remember where you put it.**
+**Find any file by what is inside it. On your own computer.**
 
-DeadDrop is a local-first semantic search engine for the files on your computer. You choose the
-folders; DeadDrop reads them on your machine (PDF, Word, text, Markdown, code and CSV; screenshots
-through OCR are next) and lets you search by describing what you remember:
+DeadDrop reads the documents, scans and pictures in the folders you choose and finds them by the
+words you remember or by what they mean. There is no account, no cloud service and no telemetry.
+Your files are read here, the index is kept here and the models run here.
 
-> "that screenshot with a Zener diode circuit" · "the PDF where I read about memory management" · "BACSE103 lab manual"
+**Windows 10 or 11, 64-bit. Early build (0.1).** Download the installer from the
+[Releases page](https://github.com/Om280/DeadDrop/releases/latest).
 
-Nothing leaves the computer. There are no accounts, no cloud inference and no telemetry.
+## What it does
 
-> **Status:** indexing, extraction (PDF, DOCX, text, Markdown, code, CSV), embeddings and hybrid
-> search work and are tested locally. OCR, file watching and the CI-built installer are next.
-> See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+- **Search by words.** Type a name, a phrase or a few words from inside a file. Each result shows the
+  page and the passage that matched, with your words marked.
+- **Search by meaning.** Ask in your own words. DeadDrop also lists files that say the same thing in
+  different words, and says why each one is there.
+- **Scans and pictures.** Text in scans and screenshots is read with on-device OCR. Pictures are also
+  searched by what they show (100,000 pictures in about a tenth of a second on the author's laptop).
+- **Read in place.** Open a PDF, a scan or a picture inside the app and turn its pages. The Library
+  lists everything by type: documents, images, code, recent.
+- **Search with a file.** Drop a file on the window to find files like it.
+- **Answers from your own files.** An optional language model that runs on your PC writes an answer
+  with a source named for every claim. Unsupported claims are removed. Models are downloaded only
+  when you press the button and are checked against a fixed fingerprint.
 
-## What is in the box today
+<p align="center">
+  <img src="website/img/library.webp" alt="The Library listing documents with a PDF selected" width="440">
+  <img src="website/img/research.webp" alt="A written answer with each claim tied to a numbered source" width="300">
+</p>
 
-- The search workspace: a natural-language field with a keyboard-driven suggestions dropdown (recent
-  searches and phrasing prompts), local search history, and the field moving between its hero and
-  docked positions with a View Transition.
-- A results list and preview panel, ready for real data: retrieval signal, highlighted passages,
-  page navigation, metadata, Open and Show in folder.
-- Library navigation (All files, Documents, Images, Code, Recent), a sidebar index-status block
-  that covers every indexing state, Settings, and toasts.
-- Folder selection through the native picker (desktop app only).
-- The brand: the mark, wordmark, app icon and file glyphs.
-- The Figma file with the matching design system and screens ([docs/figma.md](docs/figma.md)).
+## Privacy
+
+Nothing leaves the computer. The only network use is downloading a model, and only when you start
+it. DeadDrop only reads your files: it never changes or moves them.
+
+## Supported files
+
+PDF, Word (docx), Markdown, plain text, CSV, source code, and JPG/PNG pictures.
 
 ## Architecture
 
@@ -178,3 +193,12 @@ before the Tauri executable. Compressed installer sizes come from CI.
 | Ctrl , | Settings |
 
 Local-first semantic file search.
+
+## Licence
+
+DeadDrop is released under the [MIT licence](LICENSE). The third-party software it ships is listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), each under its own licence.
+
+## Status
+
+An early build, Windows only. Known gaps are in [PROJECT_STATUS.md](PROJECT_STATUS.md).

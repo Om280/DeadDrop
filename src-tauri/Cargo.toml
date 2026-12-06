@@ -3,7 +3,7 @@ name = "deaddrop"
 version = "0.1.0"
 description = "Local-first semantic search for the files on your computer"
 authors = ["DeadDrop"]
-license = ""
+license = "MIT"
 edition = "2021"
 rust-version = "1.77"
 
