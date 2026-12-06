@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, renameSync as rename, rmSync, writeFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,6 +17,18 @@ const quad: Quad = [10, 20, 110, 20, 110, 40, 10, 40]
 const page = (lines: string[], n = 1): OcrResult['pages'][number] => ({ page: n, width: 800, height: 600, regions: lines.map((text) => ({ text, confidence: 0.9, quad })) })
 const result = (...lines: string[]): OcrResult => ({ pages: [page(lines)], pageCount: 1 })
 const M = 'model-1'
+
+// Windows refuses to rename a folder while anything (a scanner, the indexer's last read) still holds a file in it; it lets go within moments.
+const move = (from: string, to: string) => {
+  for (let i = 0; ; i++) {
+    try {
+      return rename(from, to)
+    } catch (e) {
+      if (i >= 30 || !['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
+    }
+  }
+}
 
 describe('recognised text in the index', () => {
   let dir: string
@@ -82,7 +94,7 @@ describe('recognised text in the index', () => {
   it('keeps identity and text through a rename without reading again', async () => {
     await pass(reading(result('words')))
     const { uid } = row()
-    renameSync(join(root, 'shot.png'), join(root, 'renamed.png'))
+    move(join(root, 'shot.png'), join(root, 'renamed.png'))
     await indexAll(db)
     expect(row('renamed.png')).toMatchObject({ uid, status: 'indexed' })
     expect(ocrPending(db, M)).toBe(0)
@@ -138,18 +150,18 @@ describe('recognised text in the index', () => {
 
   it('a file that is away, or edited while being read, is left for the next pass; its record is untouched', async () => {
     const away = join(dir, 'away')
-    renameSync(root, away)
+    move(root, away)
     const before = row()
     const r = reading(result('x'))
     await pass(r)
     expect(r.run).not.toHaveBeenCalled()
-    renameSync(away, root)
+    move(away, root)
     await pass(reading(async () => (appendFileSync(join(root, 'shot.png'), '!'), result('stale words'))))
     expect(row()).toEqual(before)
     expect(chunks()).toEqual([])
-    const gone = reading(async () => (renameSync(root, away), Promise.reject(new Error('ENOENT'))))
-    renameSync(root, away)
-    renameSync(away, root)
+    const gone = reading(async () => (move(root, away), Promise.reject(new Error('ENOENT'))))
+    move(root, away)
+    move(away, root)
     await indexAll(db)
     await pass(gone)
     expect(row()).toMatchObject({ ocr_key: null, ocr_error: null }) // a lost drive is not a bad image
