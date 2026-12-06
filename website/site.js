@@ -127,3 +127,37 @@ if (!reduce) {
   })
   addEventListener('scroll', () => document.documentElement.style.setProperty('--sy', scrollY), { passive: true })
 }
+
+// Cursor: a ring that follows with lag, grows over links, reads "Open" over screenshots, and leaves a short ember trail.
+if (!reduce && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const cur = $('.cur'), ring = $('.ring', cur), dot = $('.dot', cur), lab = $('.lab', cur), cv = $('.trail'), g = cv.getContext('2d')
+  let mx = -100, my = -100, rx = -100, ry = -100, dpr = 1
+  const bits = []
+  const size = () => { dpr = devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr }
+  size(); addEventListener('resize', size)
+  addEventListener('pointermove', (e) => {
+    mx = e.clientX; my = e.clientY; cur.classList.add('on')
+    const t = e.target.closest?.('a, button, summary, .btn')
+    const v = !t && e.target.closest?.('.window')
+    cur.classList.toggle('link', !!t); cur.classList.toggle('view', !!v)
+    lab.textContent = v ? 'Look' : ''
+    if (Math.random() < 0.7) bits.push({ x: mx, y: my, vx: (Math.random() - 0.5) * 0.8, vy: (Math.random() - 0.5) * 0.8 - 0.2, life: 1, s: 3 + Math.random() * 4 })
+  }, { passive: true })
+  document.addEventListener('pointerleave', () => cur.classList.remove('on'))
+  addEventListener('pointerdown', () => cur.classList.add('down'))
+  addEventListener('pointerup', () => cur.classList.remove('down'))
+  const loop = () => {
+    rx += (mx - rx) * 0.18; ry += (my - ry) * 0.18
+    ring.style.transform = `translate3d(${rx}px, ${ry}px, 0)`; lab.style.transform = `translate3d(calc(${rx}px - 50%), calc(${ry}px - 50%), 0)`
+    dot.style.transform = `translate3d(${mx}px, ${my}px, 0)`
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight)
+    for (let i = bits.length - 1; i >= 0; i--) {
+      const b = bits[i]; b.life -= 0.035; b.x += b.vx; b.y += b.vy
+      if (b.life <= 0) { bits.splice(i, 1); continue }
+      g.fillStyle = `rgba(217,119,87,${(b.life * 0.8).toFixed(3)})`
+      g.fillRect(b.x - b.s * b.life / 2, b.y - b.s * b.life / 2, b.s * b.life, b.s * b.life)
+    }
+    requestAnimationFrame(loop)
+  }
+  loop()
+}

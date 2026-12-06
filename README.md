@@ -196,8 +196,8 @@ Local-first semantic file search.
 
 ## Licence
 
-DeadDrop's own licence has not been chosen yet, so for now all rights are reserved. The third-party
-software it ships is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), each under its own licence.
+DeadDrop is released under the [MIT licence](LICENSE). The third-party software it ships is listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), each under its own licence.
 
 ## Status
 

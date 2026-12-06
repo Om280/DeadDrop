@@ -220,3 +220,20 @@ h2 { font-size: clamp(34px, 3.6vw + 12px, 64px); }
 @media (max-width: 700px) { .hero { height: auto; } .hero-sticky { position: static; height: auto; min-height: 100svh; } }
 /* An animation that fills forwards would override the scroll transform, so the window's entrance only holds its start. */
 [data-enter] .hero-window { animation-fill-mode: backwards; }
+
+/* ---------- Cursor: ring that follows, dot, label over screenshots, ember trail ---------- */
+.trail { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 90; pointer-events: none; }
+.cur { position: fixed; left: 0; top: 0; z-index: 95; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+.cur.on { opacity: 1; }
+.cur .ring, .cur .dot { position: absolute; left: 0; top: 0; display: block; border-radius: 50%; }
+.cur .ring { width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 1.5px solid rgb(236 238 237 / 0.55); transition: width 0.25s var(--ease), height 0.25s var(--ease), margin 0.25s var(--ease), background 0.25s, border-color 0.25s; }
+.cur .dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: var(--signal); }
+.cur.link .ring { width: 68px; height: 68px; margin: -34px 0 0 -34px; background: rgb(217 119 87 / 0.18); border-color: var(--signal); }
+.cur.view .ring { width: 92px; height: 92px; margin: -46px 0 0 -46px; background: rgb(236 238 237 / 0.92); border-color: transparent; }
+.cur.view .dot { opacity: 0; }
+.cur .lab { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #1b1c1e; opacity: 0; white-space: nowrap; transition: opacity 0.2s; }
+.cur.view .lab { opacity: 1; }
+.cur.down .ring { transform: scale(0.82); }
+@media (hover: none), (pointer: coarse) { .cur, .trail { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cur, .trail { display: none; } }
+html, body { overflow-x: clip; } .hero-sticky { position: sticky; } @media (max-width: 700px) { .hero-sticky { position: relative; } }
