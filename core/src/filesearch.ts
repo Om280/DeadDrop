@@ -10,6 +10,8 @@ import { ftsQuote, snippet, terms, type VectorIndex } from './search.ts'
 import type { Embedder, FileFilter, FileReason, FileResult, FileSearchOk, FileSearchParams, SimilarFilesResult, SimilarPassage } from './types.ts'
 
 const LIMIT = 100
+/** What a list asks for with `limit`: the Library's "show more". */
+const MAX_LIMIT = 1000
 /** Most matches read per retriever. Very common words stop here instead of visiting the whole index. */
 const CANDIDATES = 1000
 /** Joining words in a request; ignored when matching unless the query is nothing else. */
@@ -50,9 +52,11 @@ function where(filters: FileFilter[]): { sql: string; args: (string | number)[] 
     sql.push(`and ${s}`)
     args.push(...a)
   }
+  const types = filters.flatMap((f) => (f.kind === 'type' ? [f.value] : [])) // several types: any of them
+  if (types.length) add(`d.family in (${types.map(() => '?').join(',')})`, ...types)
   for (const f of filters) {
-    if (f.kind === 'type') add('d.family = ?', f.value)
-    else if (f.kind === 'ext') add('d.ext = ?', f.value.toLowerCase())
+    if (f.kind === 'type') continue
+    if (f.kind === 'ext') add('d.ext = ?', f.value.toLowerCase())
     else if (f.kind === 'date') {
       const col = f.field === 'created' ? 'd.created_at' : 'd.modified_at'
       if (f.after !== undefined) add(`${col} >= ?`, f.after)
@@ -104,6 +108,7 @@ function toResult(h: Hit, ts: string[]): FileResult {
 
 export function searchFiles(db: Db, params: FileSearchParams): FileSearchOk {
   const t0 = performance.now()
+  const limit = params.limit ?? LIMIT
   const { text, phrases, filters } = resolve(db, params)
   const w = where(filters)
   const hits = new Map<number, Hit>()
@@ -118,12 +123,12 @@ export function searchFiles(db: Db, params: FileSearchParams): FileSearchOk {
   const done = (): FileSearchOk => {
     const ranked = [...hits.values()].sort((a, b) => b.score - a.score || b.row.modified_at - a.row.modified_at)
     const ts = [...terms(text), ...phrases.map((p) => p.toLowerCase())]
-    return { filters, text, results: ranked.slice(0, LIMIT).map((h) => toResult(h, ts)), truncated: ranked.length > LIMIT, tookMs: Math.round((performance.now() - t0) * 10) / 10 }
+    return { filters, text, results: ranked.slice(0, limit).map((h) => toResult(h, ts)), truncated: ranked.length > limit, tookMs: Math.round((performance.now() - t0) * 10) / 10 }
   }
 
   if (!text && !phrases.length) {
     const col = filters.some((f) => f.kind === 'date' && f.field === 'created') ? 'created_at' : 'modified_at'
-    const rows = db.prepare(`select ${COLS} from documents d where 1 ${w.sql} order by d.${col} desc limit ${LIMIT + 1}`).all(...w.args) as unknown as Row[]
+    const rows = db.prepare(`select ${COLS} from documents d where 1 ${w.sql} order by d.${col} desc limit ${limit + 1}`).all(...w.args) as unknown as Row[]
     for (const row of rows) hits.set(row.id, { row, score: 0, reasons: new Set() })
     return done()
   }
@@ -368,6 +373,7 @@ export function checkFileSearch(p: Record<string, unknown>): FileSearchParams {
   return {
     query: str(p.query, 'query').slice(0, 500),
     literal: list(p.literal, 'literal').map((l) => str(l, 'literal')),
+    limit: p.limit === undefined ? undefined : Math.min(MAX_LIMIT, Math.max(1, Math.round(num(p.limit) ?? LIMIT))),
     filters: list(p.filters, 'filters').map((raw): FileFilter => {
       if (!raw || typeof raw !== 'object') throw bad('filters')
       const f = raw as Record<string, unknown>

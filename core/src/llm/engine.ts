@@ -58,7 +58,13 @@ export async function loadLlamaEngine(
     await llama.dispose()
     throw e
   }
-  const context = await model.createContext({ contextSize: m.contextSize, threads: o.threads ?? 0 }).catch(async (e) => {
+  // Flash attention and an 8-bit KV cache keep the context inside the GPU's memory: on a 6 GB card the default cache of
+  // Phi-3.5 spilled into system memory (first word after 28 s, 6 words/s; with these: 5 s, 37 words/s). Plain context if refused.
+  const plain = { contextSize: m.contextSize, threads: o.threads ?? 0 }
+  const context = await model
+    .createContext({ ...plain, flashAttention: true, experimentalKvCacheKeyType: 'Q8_0', experimentalKvCacheValueType: 'Q8_0' })
+    .catch(() => model.createContext(plain))
+    .catch(async (e) => {
     await model.dispose()
     await llama.dispose()
     throw e

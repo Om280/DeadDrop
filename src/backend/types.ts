@@ -83,6 +83,8 @@ export interface FileSearchParams {
   filters?: FileFilter[]
   /** `source` wordings the user dismissed: searched as plain text instead. */
   literal?: string[]
+  /** How many files to return, newest first when there are no words. Default 100. */
+  limit?: number
 }
 
 export interface FileSearchOk {
