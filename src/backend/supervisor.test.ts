@@ -96,7 +96,10 @@ describe('supervisor with the real core process', () => {
   afterAll(async () => {
     current?.kill()
     await wait(300)
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    // The killed core can still hold its database for a moment; a temp folder left behind is not a failure.
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+    } catch {}
   })
 
   it('recovers after the core is killed', async () => {
