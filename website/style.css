@@ -8,7 +8,7 @@
   --ground: #1b1c1e;
   --band: #222426;
   --ink: #eceeed;
-  --ink-2: #9ca0a4;
+  --ink-2: #b9bdc1;
   --rule: #3a3c40;
   --signal: #d97757;
   --serif: "Newsreader", Georgia, serif;
@@ -105,7 +105,7 @@ h2 { font-size: clamp(34px, 3.6vw + 12px, 64px); }
 .stack img[src*="research"] { object-fit: contain; background: var(--ground); }
 
 /* ---------- Privacy: the one light ground ---------- */
-.privacy { background: #ebebe9; color: #1e1f21; --signal: #a84b2a; --ink-2: #4d5156; --rule: #cfcfcc; padding: clamp(72px, 12vh, 140px) 0 clamp(48px, 8vh, 96px); }
+.privacy { background: #ebebe9; color: #1e1f21; --signal: #a84b2a; --ink-2: #3a3e42; --rule: #cfcfcc; padding: clamp(72px, 12vh, 140px) 0 clamp(48px, 8vh, 96px); }
 .privacy-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(32px, 6vw, 96px); align-items: start; }
 .privacy .lede { margin-top: 24px; }
 .facts { list-style: none; margin: 0; padding: 0; }
