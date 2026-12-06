@@ -1,6 +1,6 @@
 // Scroll effects. Everything here only sets classes or one CSS variable per frame; reduced motion and phones skip the pinned parts.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-const wide = matchMedia('(min-width: 901px)')
+const wide = matchMedia('(min-width: 701px)')
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 const $ = (s, r = document) => r.querySelector(s)
 const $$ = (s, r = document) => [...r.querySelectorAll(s)]
@@ -92,4 +92,31 @@ if (!reduce && 'IntersectionObserver' in window) {
     c.textContent = '0' + (c.dataset.suffix ?? '')
     seen.observe(c)
   })
+}
+
+// Mouse light, hero tilt, magnetic buttons, scroll reveals, parallax glow.
+$$('.privacy-grid > *, .facts li, .numbers-grid > div, .library-grid > *, .download-grid > *, .specs > div, .faq-grid > *, .qa details').forEach((el, i) => { el.classList.add('rv'); el.style.setProperty('--d', i % 4) })
+if (!reduce && 'IntersectionObserver' in window) {
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }), { threshold: 0.12 })
+  $$('.rv').forEach((el) => io.observe(el))
+} else $$('.rv').forEach((el) => el.classList.add('in'))
+if (!reduce) {
+  const spot = $('.spot')
+  const win = $('.hero-window .window')
+  addEventListener('pointermove', (e) => {
+    spot?.style.setProperty('--mx', e.clientX + 'px'); spot?.style.setProperty('--my', e.clientY + 'px')
+    if (win) {
+      const r = win.getBoundingClientRect()
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+      if (x > -0.2 && x < 1.2 && y > -0.6 && y < 1.4) {
+        win.style.setProperty('--ry', ((x - 0.5) * 7).toFixed(2) + 'deg'); win.style.setProperty('--rx', ((0.5 - y) * 4).toFixed(2) + 'deg')
+        win.style.setProperty('--gx', x * 100 + '%'); win.style.setProperty('--gy', y * 100 + '%')
+      } else { win.style.setProperty('--rx', '0deg'); win.style.setProperty('--ry', '0deg') }
+    }
+  }, { passive: true })
+  $$('.btn').forEach((b) => {
+    b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${((e.clientX - r.left) / r.width - 0.5) * 10}px, ${((e.clientY - r.top) / r.height - 0.5) * 8}px)` })
+    b.addEventListener('pointerleave', () => { b.style.transform = '' })
+  })
+  addEventListener('scroll', () => document.documentElement.style.setProperty('--sy', scrollY), { passive: true })
 }
